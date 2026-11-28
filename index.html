@@ -264,7 +264,7 @@
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div><h2 class="text-2xl font-bold text-slate-900">Catálogo e Saldo de Estoque</h2></div>
                 <div class="flex flex-wrap items-center gap-3">
-                    <button onclick="abrirModalFilaEtiquetas()" id="btn-fila-etiquetas" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl px-4 py-2 text-sm transition shadow-sm flex items-center gap-2 whitespace-nowrap" title="Imprimir vários produtos na mesma folha A4">
+                    <button onclick="abrirModalFilaEtiquetas()" id="btn-fila-etiquetas" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl px-4 py-2 text-sm transition shadow-sm flex items-center gap-2 whitespace-nowrap" title="Imprimir vários produtos na mesma folha A4 e distribuir para lojas">
                         <i class="fa-solid fa-layer-group"></i> Fila de Etiquetas (<span id="badge-fila-etiquetas">0</span>)
                     </button>
                     <input type="file" id="file-import-csv" accept=".csv" class="hidden" onchange="processarCSV(event)">
@@ -352,25 +352,86 @@
             </div>
         </section>
 
-        <!-- 4. CONFECÇÃO -->
+        <!-- 4. CONFECÇÃO (SELEÇÃO MÚLTIPLA EM LOTE + AVANÇO INDIVIDUAL POR OP) -->
         <section id="tab-confeccao" class="tab-content space-y-6">
-            <div><h2 class="text-2xl font-bold text-slate-900">Ordens de Produção (Fábrica)</h2></div>
-            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-                <form onsubmit="addOP(event)" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
-                    <div class="md:col-span-2">
-                        <input type="text" id="op-produto-busca" list="op-produtos-list" placeholder="Digite para buscar a peça..." required autocomplete="off" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
-                        <datalist id="op-produtos-list"></datalist>
-                    </div>
-                    <input type="number" id="op-qtd" placeholder="Qtd" min="1" required class="border border-slate-300 rounded-xl px-3 py-2 text-sm">
-                    <input type="text" id="op-obs" placeholder="Facção" class="border border-slate-300 rounded-xl px-3 py-2 text-sm">
-                    <button type="submit" class="bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-xl px-4 py-2 text-sm transition">Iniciar OP</button>
-                </form>
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-900">Ordens de Produção (Fábrica)</h2>
+                    <p class="text-sm text-slate-500">Selecione várias peças de uma vez para lançar; cada uma gera sua própria OP para avançar separadamente.</p>
+                </div>
+                <button onclick="abrirModalFilaEtiquetas()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl px-4 py-2 text-sm transition shadow-sm flex items-center gap-2 whitespace-nowrap self-start md:self-auto">
+                    <i class="fa-solid fa-layer-group"></i> Fila de Etiquetas (<span class="badge-fila-mirror">0</span>)
+                </button>
             </div>
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
-                <table class="w-full text-left border-collapse text-sm">
-                    <thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-600"><th class="p-4">Nº OP</th><th class="p-4">Data Abertura</th><th class="p-4">Produto / Cor</th><th class="p-4 font-bold">Qtd</th><th class="p-4">Facção</th><th class="p-4">Andamento</th><th class="p-4 text-right">Controles</th></tr></thead>
-                    <tbody id="tabela-ops" class="divide-y divide-slate-200"></tbody>
-                </table>
+
+            <!-- CARD DE SELEÇÃO MÚLTIPLA DE PEÇAS PARA PRODUÇÃO -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="flex flex-col lg:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="op-busca-lote" oninput="renderListaSelecaoOP()" placeholder="Buscar modelo, cor, tecido ou SKU para produzir..." class="w-full border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-sm outline-none focus:border-pink-500">
+                    </div>
+                    <select id="op-filtro-tam-lote" onchange="renderListaSelecaoOP()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold bg-white text-slate-700 outline-none">
+                        <option value="todos">Tam: Todos</option>
+                        <option value="P">Tam: P</option>
+                        <option value="M">Tam: M</option>
+                        <option value="G">Tam: G</option>
+                        <option value="GG">Tam: GG</option>
+                        <option value="ÚNICO">Tam: Único</option>
+                    </select>
+                    <input type="text" id="op-obs-lote" placeholder="Facção (ex: Interno)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm lg:w-44 outline-none focus:border-pink-500">
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="op-qtd-padrao" min="1" value="5" class="w-20 border border-slate-300 rounded-xl px-2 py-2 text-sm text-center font-bold bg-pink-50 text-pink-700 outline-none" title="Quantidade padrão ao marcar a caixinha">
+                        <button type="button" onclick="aplicarQtdPadraoOP()" class="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 whitespace-nowrap transition" title="Aplica esta quantidade em todas as peças marcadas">Aplicar Qtd</button>
+                    </div>
+                </div>
+
+                <div class="border border-slate-200 rounded-xl overflow-hidden">
+                    <div class="max-h-64 overflow-y-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500 z-10">
+                                <tr>
+                                    <th class="p-2.5 w-10 text-center">
+                                        <input type="checkbox" id="check-todos-op-lote" onchange="toggleTodosVisiveisOPLote(this.checked)" class="w-4 h-4 accent-pink-600 cursor-pointer" title="Marcar todas as peças visíveis na busca">
+                                    </th>
+                                    <th class="p-2.5">Peça / Cor / Tam</th>
+                                    <th class="p-2.5 text-center hidden sm:table-cell">Saldo Atual</th>
+                                    <th class="p-2.5 text-center w-28">Qtd p/ Produzir</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-selecao-op-lote" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span id="resumo-op-lote" class="font-bold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg">0 peça(s) marcada(s) • 0 un.</span>
+                        <button type="button" id="btn-ver-marcadas-op" onclick="toggleFiltroMarcadasOP()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold transition">Só marcadas</button>
+                        <button type="button" onclick="limparSelecaoOPLote()" class="px-3 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-bold transition">Limpar</button>
+                    </div>
+                    <button type="button" onclick="iniciarOPsEmLote()" id="btn-iniciar-ops-lote" class="bg-pink-600 hover:bg-pink-700 text-white font-bold rounded-xl px-5 py-2.5 text-sm transition shadow-sm">
+                        <i class="fa-solid fa-scissors mr-1"></i> Iniciar OPs Separadas
+                    </button>
+                </div>
+            </div>
+
+            <!-- FILTRO E TABELA DE OPs EM ANDAMENTO (AVANÇO INDIVIDUAL) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="setFiltroStatusOP('todas')" id="btn-op-st-todas" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white transition">Todas</button>
+                        <button type="button" onclick="setFiltroStatusOP('andamento')" id="btn-op-st-andamento" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 transition">Em Andamento</button>
+                        <button type="button" onclick="setFiltroStatusOP('finalizado')" id="btn-op-st-finalizado" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition">Finalizadas</button>
+                    </div>
+                    <input type="text" id="filtro-busca-ops" oninput="renderTabelaOPs()" placeholder="Filtrar OPs por modelo, cor ou facção..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-full sm:w-64 bg-white outline-none focus:border-pink-500">
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-600"><th class="p-4">Nº OP</th><th class="p-4">Data Abertura</th><th class="p-4">Produto / Cor</th><th class="p-4 font-bold">Qtd</th><th class="p-4">Facção</th><th class="p-4">Andamento</th><th class="p-4 text-right">Controles</th></tr></thead>
+                        <tbody id="tabela-ops" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
@@ -591,43 +652,64 @@
         </div>
     </div>
 
-    <!-- MODAL FILA DE IMPRESSÃO DE ETIQUETAS (COM AJUSTE FINO DE MARGEM EM MM) -->
+    <!-- MODAL FILA DE IMPRESSÃO DE ETIQUETAS (COM MODO DISTRIBUIÇÃO PARA LOJAS) -->
     <div id="modal-fila-etiquetas" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-[60] no-print">
-        <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
-            <div class="flex items-center justify-between">
+        <div class="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-xl max-h-[92vh] overflow-y-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="font-bold text-lg text-slate-900">Fila de Etiquetas (Folha A4)</h3>
                 <span id="fila-total-badge" class="badge bg-indigo-100 text-indigo-800">0 / 65 na folha</span>
             </div>
-            <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-xl">
+
+            <!-- ALTERNADOR DE MODO: SÓ IMPRIMIR vs IMPRIMIR + DISTRIBUIR P/ LOJAS -->
+            <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+                <button type="button" id="btn-modo-fila-so" onclick="setModoFilaEtiquetas('so_etiquetas')" class="py-2 px-3 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm">
+                    <i class="fa-solid fa-barcode mr-1"></i> Só Etiquetas
+                </button>
+                <button type="button" id="btn-modo-fila-dist" onclick="setModoFilaEtiquetas('distribuir')" class="admin-only py-2 px-3 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+                    <i class="fa-solid fa-truck-fast mr-1"></i> Imprimir + Distribuir p/ Lojas
+                </button>
+            </div>
+
+            <div id="aviso-modo-distribuir" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2 text-[11px] text-indigo-800 flex items-center gap-2">
+                <i class="fa-solid fa-circle-info text-indigo-600"></i>
+                <span>Defina abaixo quantas peças vão da <strong>Fábrica</strong> para cada loja. Ao gerar a folha A4, o estoque é transferido e um <strong>Romaneio</strong> é salvo automaticamente.</span>
+            </div>
+
+            <div class="max-h-60 overflow-y-auto border border-slate-200 rounded-xl">
                 <table class="w-full text-left border-collapse text-sm">
-                    <thead><tr class="bg-slate-50 border-b border-slate-200 text-xs text-slate-500"><th class="p-2.5">Produto / Cor / Tam</th><th class="p-2.5 text-center">Qtd</th><th class="p-2.5 text-right"></th></tr></thead>
+                    <thead id="thead-fila-etiquetas" class="sticky top-0 bg-slate-50 border-b border-slate-200 text-xs text-slate-500"></thead>
                     <tbody id="tabela-fila-etiquetas" class="divide-y divide-slate-200"></tbody>
                 </table>
             </div>
-            <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl flex items-center justify-between gap-3">
-                <div>
-                    <label class="text-xs font-bold text-amber-900 block">Pular etiquetas já usadas</label>
-                    <span class="text-[11px] text-amber-700">Deixe 0 para folha nova ou digite quantas já foram impressas</span>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl flex items-center justify-between gap-2">
+                    <div>
+                        <label class="text-xs font-bold text-amber-900 block">Pular usadas</label>
+                        <span class="text-[10px] text-amber-700">Etiquetas já impressas na folha</span>
+                    </div>
+                    <input type="number" id="fila-pular-qtd" min="0" max="64" value="0" oninput="atualizarTotaisFilaEtiquetas()" class="w-16 border border-amber-300 bg-white rounded-lg px-2 py-1 text-center font-bold text-sm outline-none">
                 </div>
-                <input type="number" id="fila-pular-qtd" min="0" max="64" value="0" oninput="renderFilaEtiquetas()" class="w-20 border border-amber-300 bg-white rounded-lg px-2 py-1.5 text-center font-bold text-sm outline-none">
+                <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl flex items-center justify-between gap-2">
+                    <div>
+                        <span class="text-xs font-bold text-slate-700 block">Ajuste (mm)</span>
+                        <span class="text-[10px] text-slate-500">+Topo = baixa</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <label class="text-[10px] font-bold text-slate-600">T:</label>
+                        <input type="number" step="0.5" id="etq-ajuste-topo" value="9.2" onchange="salvarAjusteEtiquetas()" class="w-14 border border-slate-300 bg-white rounded-lg px-1.5 py-1 text-center font-bold text-xs outline-none">
+                        <label class="text-[10px] font-bold text-slate-600">E:</label>
+                        <input type="number" step="0.5" id="etq-ajuste-esq" value="3.7" onchange="salvarAjusteEtiquetas()" class="w-14 border border-slate-300 bg-white rounded-lg px-1.5 py-1 text-center font-bold text-xs outline-none">
+                    </div>
+                </div>
             </div>
-            <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <span class="text-xs font-bold text-slate-700 block">Ajuste fino da impressora (mm)</span>
-                    <span class="text-[11px] text-slate-500">Aumente "Topo" para baixar a impressão</span>
-                </div>
-                <div class="flex items-center gap-2">
-                    <label class="text-[11px] font-bold text-slate-600">Topo:</label>
-                    <input type="number" step="0.5" id="etq-ajuste-topo" value="9.2" onchange="salvarAjusteEtiquetas()" class="w-16 border border-slate-300 bg-white rounded-lg px-2 py-1 text-center font-bold text-xs outline-none">
-                    <label class="text-[11px] font-bold text-slate-600">Esq:</label>
-                    <input type="number" step="0.5" id="etq-ajuste-esq" value="3.7" onchange="salvarAjusteEtiquetas()" class="w-16 border border-slate-300 bg-white rounded-lg px-2 py-1 text-center font-bold text-xs outline-none">
-                </div>
-            </div>
-            <div class="flex justify-between gap-2 pt-2">
+
+            <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100">
                 <button onclick="limparFilaEtiquetas()" class="px-4 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold">Limpar Fila</button>
                 <div class="flex gap-2">
                     <button onclick="fecharModalFilaEtiquetas()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold">Fechar</button>
-                    <button onclick="imprimirFilaEtiquetas()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"><i class="fa-solid fa-print mr-1"></i> Gerar Folha A4</button>
+                    <button id="btn-acao-fila-imprimir" onclick="imprimirFilaEtiquetas()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"><i class="fa-solid fa-print mr-1"></i> Gerar Folha A4</button>
+                    <button id="btn-acao-fila-distribuir" onclick="imprimirEDistribuirFilaEtiquetas()" class="hidden px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm"><i class="fa-solid fa-truck-ramp-box mr-1"></i> Distribuir e Gerar Folha A4</button>
                 </div>
             </div>
         </div>
@@ -654,6 +736,10 @@
         let carrinhoPDV = []; let carrinhoRomaneio = []; let filaEtiquetas = []; let textoCompartilhamento = "";
         let filtroLocalEstoque = 'todos';
         let selecionadosCatalogo = new Set();
+        let modoFilaEtiquetas = 'so_etiquetas';
+        let loteOP = {}; // { prodId: qtd }
+        let filtroSoMarcadasOP = false;
+        let filtroStatusOP = 'todas';
         let html5QrCodeScanner = null;
         let lanternaAtiva = false;
 
@@ -703,6 +789,7 @@
             document.getElementById('btn-bloqueio').classList.add('hidden'); document.getElementById('btn-desbloqueio').classList.remove('hidden');
             const thPreco = document.getElementById('th-preco-dinamico'); if(thPreco) thPreco.innerText = 'Preço';
             if(filtroLocalEstoque === 'fabrica') setFiltroLocalEstoque('todos');
+            if(modoFilaEtiquetas === 'distribuir') setModoFilaEtiquetas('so_etiquetas');
             switchTab('vendas');
         }
 
@@ -1037,7 +1124,7 @@
         function abrirModalEditarProd(id) { const p = db.produtos.find(x=>x.id===id); if(p){ document.getElementById('edit-prod-id').value = p.id; document.getElementById('edit-prod-nome').value = p.nome; document.getElementById('edit-prod-cor').value = p.cor; document.getElementById('edit-prod-tam').value = p.tam; document.getElementById('edit-prod-custo').value = p.custo; document.getElementById('edit-prod-preco').value = p.preco; document.getElementById('edit-prod-fab').value = p.estConfeccao; document.getElementById('edit-prod-tij').value = p.estTijuca; document.getElementById('edit-prod-sc').value = p.estSaoCristovao; document.getElementById('edit-prod-shp').value = p.estShopee; document.getElementById('modal-editar-prod').classList.remove('hidden'); document.getElementById('modal-editar-prod').classList.add('flex'); } }
         function fecharModalEditarProd() { document.getElementById('modal-editar-prod').classList.add('hidden'); document.getElementById('modal-editar-prod').classList.remove('flex'); }
         async function salvarEdicaoProd() { const id = parseInt(document.getElementById('edit-prod-id').value); const p = db.produtos.find(x=>x.id===id); if(p){ p.nome = document.getElementById('edit-prod-nome').value.trim(); p.cor = document.getElementById('edit-prod-cor').value.trim(); p.tam = document.getElementById('edit-prod-tam').value.trim(); p.custo = parseFloat(document.getElementById('edit-prod-custo').value)||0; p.preco = parseFloat(document.getElementById('edit-prod-preco').value)||0; p.sku = gerarSKU(p.nome, p.tecido, p.cor, p.tam); p.estConfeccao = parseInt(document.getElementById('edit-prod-fab').value)||0; p.estTijuca = parseInt(document.getElementById('edit-prod-tij').value)||0; p.estSaoCristovao = parseInt(document.getElementById('edit-prod-sc').value)||0; p.estShopee = parseInt(document.getElementById('edit-prod-shp').value)||0; fecharModalEditarProd(); renderAll(); await dbUpdate('produtos', id, { nome: p.nome, cor: p.cor, tam: p.tam, custo: p.custo, preco: p.preco, sku: p.sku, estConfeccao: p.estConfeccao, estTijuca: p.estTijuca, estSaoCristovao: p.estSaoCristovao, estShopee: p.estShopee }); } }
-        async function excluirProduto(id) { if(confirm("Excluir produto?")){ selecionadosCatalogo.delete(id); db.produtos = db.produtos.filter(p=>p.id!==id); renderAll(); await dbDelete('produtos', id); } }
+        async function excluirProduto(id) { if(confirm("Excluir produto?")){ selecionadosCatalogo.delete(id); delete loteOP[id]; db.produtos = db.produtos.filter(p=>p.id!==id); renderAll(); await dbDelete('produtos', id); } }
 
         function setFiltroLocalEstoque(local) {
             filtroLocalEstoque = local;
@@ -1157,10 +1244,13 @@
                 const qtd = getQtdSugeridaEtiqueta(p);
                 const existente = filaEtiquetas.find(item => item.prodId === p.id);
                 if (existente) existente.qtd += qtd;
-                else filaEtiquetas.push({ prodId: p.id, qtd: qtd });
+                else filaEtiquetas.push({ prodId: p.id, qtd: qtd, tij: 0, sc: 0, shp: 0 });
             });
             selecionadosCatalogo.clear();
             renderTabelaProdutos();
+            if (filtroLocalEstoque === 'fabrica' && window.perfilAtual === 'admin') {
+                modoFilaEtiquetas = 'distribuir';
+            }
             renderFilaEtiquetas();
             abrirModalFilaEtiquetas();
         }
@@ -1209,26 +1299,234 @@
             atualizarBarraSelecaoCatalogo();
         }
 
-        async function addOP(e) { 
-            e.preventDefault(); 
-            const busca = document.getElementById('op-produto-busca').value.trim();
-            const prod = db.produtos.find(x => `${x.nome} - ${x.cor} [${x.tam}]` === busca);
-            if(!prod) return alert("Produto não encontrado! Selecione uma peça válida da lista de busca.");
-            const q = parseInt(document.getElementById('op-qtd').value), ob = document.getElementById('op-obs').value||"Interno"; 
-            const nop = { id: Date.now(), data: new Date().toLocaleDateString('pt-BR'), prodId: prod.id, qtd: q, obs: ob, status: "Corte" }; 
-            db.ops.unshift(nop); 
-            e.target.reset(); 
-            renderAll(); 
-            await dbInsert('ops', nop); 
+        // === NOVA CONFECÇÃO: SELEÇÃO MÚLTIPLA EM LOTE COM OPs SEPARADAS ===
+        function getProdutosVisiveisOPLote() {
+            const trm = (document.getElementById('op-busca-lote')?.value || '').toLowerCase().trim();
+            const tam = document.getElementById('op-filtro-tam-lote')?.value || 'todos';
+            return db.produtos.filter(p => {
+                if (filtroSoMarcadasOP && !(loteOP[p.id] > 0)) return false;
+                if (trm) {
+                    const txt = `${p.nome || ''} ${p.cor || ''} ${p.tam || ''} ${p.tecido || ''} ${p.sku || ''}`.toLowerCase();
+                    if (!txt.includes(trm)) return false;
+                }
+                if (tam !== 'todos' && (p.tam || '').toUpperCase() !== tam) return false;
+                return true;
+            });
         }
+
+        function renderListaSelecaoOP() {
+            const tbody = document.getElementById('tabela-selecao-op-lote');
+            if (!tbody) return;
+            const lista = getProdutosVisiveisOPLote();
+            tbody.innerHTML = lista.length ? lista.map(p => {
+                const q = loteOP[p.id] || 0;
+                const marcado = q > 0;
+                const totalEst = (p.estConfeccao || 0) + (p.estTijuca || 0) + (p.estSaoCristovao || 0) + (p.estShopee || 0);
+                return `<tr id="row-op-lote-${p.id}" class="hover:bg-slate-50 ${marcado ? 'bg-pink-50/50' : ''}">
+                    <td class="p-2.5 text-center">
+                        <input type="checkbox" id="chk-op-lote-${p.id}" ${marcado ? 'checked' : ''} onchange="toggleItemOPLote(${p.id}, this.checked)" class="w-4 h-4 accent-pink-600 cursor-pointer">
+                    </td>
+                    <td class="p-2.5">
+                        <span class="font-semibold text-slate-800 block leading-tight">${p.nome}</span>
+                        <span class="text-xs text-slate-500">${p.cor} <span class="badge bg-slate-100 text-slate-700 ml-1">${p.tam}</span> <span class="text-[10px] text-slate-400 ml-1">${p.tecido || ''}</span></span>
+                    </td>
+                    <td class="p-2.5 text-center text-xs text-slate-500 hidden sm:table-cell">
+                        Fáb: <strong class="text-amber-700">${p.estConfeccao || 0}</strong> • Total: <strong>${totalEst}</strong>
+                    </td>
+                    <td class="p-2.5 text-center">
+                        <input type="number" id="inp-op-lote-${p.id}" min="0" placeholder="0" value="${q > 0 ? q : ''}" oninput="atualizarQtdOPLote(${p.id}, this.value)" class="w-20 border border-slate-300 bg-white rounded-lg px-2 py-1 text-center font-bold text-sm outline-none focus:border-pink-500">
+                    </td>
+                </tr>`;
+            }).join('') : `<tr><td colspan="4" class="p-6 text-center text-xs text-slate-400">Nenhuma peça encontrada para esta busca.</td></tr>`;
+
+            atualizarResumoOPLote();
+        }
+
+        function toggleItemOPLote(prodId, marcado) {
+            const padrao = Math.max(1, parseInt(document.getElementById('op-qtd-padrao')?.value) || 1);
+            const inp = document.getElementById('inp-op-lote-' + prodId);
+            const row = document.getElementById('row-op-lote-' + prodId);
+            if (marcado) {
+                loteOP[prodId] = padrao;
+                if (inp) inp.value = padrao;
+                if (row) row.classList.add('bg-pink-50/50');
+            } else {
+                delete loteOP[prodId];
+                if (inp) inp.value = '';
+                if (row) row.classList.remove('bg-pink-50/50');
+                if (filtroSoMarcadasOP) renderListaSelecaoOP();
+            }
+            atualizarResumoOPLote();
+        }
+
+        function atualizarQtdOPLote(prodId, val) {
+            const q = parseInt(val) || 0;
+            const chk = document.getElementById('chk-op-lote-' + prodId);
+            const row = document.getElementById('row-op-lote-' + prodId);
+            if (q > 0) {
+                loteOP[prodId] = q;
+                if (chk) chk.checked = true;
+                if (row) row.classList.add('bg-pink-50/50');
+            } else {
+                delete loteOP[prodId];
+                if (chk) chk.checked = false;
+                if (row) row.classList.remove('bg-pink-50/50');
+            }
+            atualizarResumoOPLote();
+        }
+
+        function toggleTodosVisiveisOPLote(marcado) {
+            const padrao = Math.max(1, parseInt(document.getElementById('op-qtd-padrao')?.value) || 1);
+            const lista = getProdutosVisiveisOPLote();
+            lista.forEach(p => {
+                if (marcado) {
+                    if (!(loteOP[p.id] > 0)) loteOP[p.id] = padrao;
+                } else {
+                    delete loteOP[p.id];
+                }
+            });
+            renderListaSelecaoOP();
+        }
+
+        function aplicarQtdPadraoOP() {
+            const padrao = Math.max(1, parseInt(document.getElementById('op-qtd-padrao')?.value) || 1);
+            const ids = Object.keys(loteOP);
+            if (!ids.length) return alert("Marque primeiro as peças na lista para aplicar a quantidade padrão.");
+            ids.forEach(id => { loteOP[id] = padrao; });
+            renderListaSelecaoOP();
+        }
+
+        function toggleFiltroMarcadasOP() {
+            filtroSoMarcadasOP = !filtroSoMarcadasOP;
+            const btn = document.getElementById('btn-ver-marcadas-op');
+            if (btn) {
+                btn.className = filtroSoMarcadasOP
+                    ? 'px-3 py-1.5 rounded-lg bg-pink-600 text-white font-bold transition'
+                    : 'px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold transition';
+            }
+            renderListaSelecaoOP();
+        }
+
+        function limparSelecaoOPLote() {
+            loteOP = {};
+            filtroSoMarcadasOP = false;
+            const btn = document.getElementById('btn-ver-marcadas-op');
+            if (btn) btn.className = 'px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold transition';
+            renderListaSelecaoOP();
+        }
+
+        function atualizarResumoOPLote() {
+            const entries = Object.entries(loteOP).filter(([, q]) => q > 0);
+            const qtdItens = entries.length;
+            const totalUn = entries.reduce((acc, [, q]) => acc + q, 0);
+            const resumo = document.getElementById('resumo-op-lote');
+            if (resumo) resumo.innerText = `${qtdItens} peça(s) marcada(s) • ${totalUn} un.`;
+            const btn = document.getElementById('btn-iniciar-ops-lote');
+            if (btn) btn.innerHTML = `<i class="fa-solid fa-scissors mr-1"></i> ${qtdItens > 0 ? `Iniciar ${qtdItens} OP(s) Separada(s)` : 'Iniciar OPs Separadas'}`;
+
+            const visiveis = getProdutosVisiveisOPLote();
+            const chkAll = document.getElementById('check-todos-op-lote');
+            if (chkAll) chkAll.checked = visiveis.length > 0 && visiveis.every(p => loteOP[p.id] > 0);
+        }
+
+        async function iniciarOPsEmLote() {
+            const entries = Object.entries(loteOP).filter(([, q]) => q > 0);
+            if (!entries.length) return alert("Selecione pelo menos uma peça e informe a quantidade para produzir.");
+            const obs = (document.getElementById('op-obs-lote')?.value || '').trim() || "Interno";
+            const hoje = new Date().toLocaleDateString('pt-BR');
+            const baseId = Date.now();
+            const novasOPs = entries.map(([prodId, qtd], idx) => ({
+                id: baseId + idx,
+                data: hoje,
+                prodId: parseInt(prodId),
+                qtd: parseInt(qtd),
+                obs: obs,
+                status: "Corte"
+            }));
+
+            db.ops = [...novasOPs, ...db.ops];
+            loteOP = {};
+            filtroSoMarcadasOP = false;
+            const btnMarc = document.getElementById('btn-ver-marcadas-op');
+            if (btnMarc) btnMarc.className = 'px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold transition';
+            const inpBusca = document.getElementById('op-busca-lote');
+            if (inpBusca) inpBusca.value = '';
+            renderAll();
+            await dbInsert('ops', novasOPs);
+        }
+
+        function setFiltroStatusOP(st) {
+            filtroStatusOP = st;
+            const map = {
+                todas: { base: 'bg-slate-100 text-slate-600 hover:bg-slate-200', ativo: 'bg-slate-900 text-white' },
+                andamento: { base: 'bg-amber-50 text-amber-800 hover:bg-amber-100', ativo: 'bg-amber-600 text-white' },
+                finalizado: { base: 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100', ativo: 'bg-emerald-600 text-white' }
+            };
+            Object.keys(map).forEach(k => {
+                const btn = document.getElementById('btn-op-st-' + k);
+                if (btn) btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold transition ${k === st ? map[k].ativo : map[k].base}`;
+            });
+            renderTabelaOPs();
+        }
+
+        function renderTabelaOPs() {
+            const trm = (document.getElementById('filtro-busca-ops')?.value || '').toLowerCase().trim();
+            const filtradas = db.ops.filter(o => {
+                if (filtroStatusOP === 'andamento' && o.status === 'Finalizado') return false;
+                if (filtroStatusOP === 'finalizado' && o.status !== 'Finalizado') return false;
+                if (trm) {
+                    const p = db.produtos.find(x => x.id === o.prodId);
+                    const txt = `${o.id} ${o.obs || ''} ${o.status || ''} ${p ? `${p.nome} ${p.cor} ${p.tam}` : ''}`.toLowerCase();
+                    if (!txt.includes(trm)) return false;
+                }
+                return true;
+            });
+
+            const corBadgeStatus = (st) => {
+                if (st === 'Costura') return 'bg-blue-100 text-blue-800';
+                if (st === 'Acabamento') return 'bg-amber-100 text-amber-800';
+                if (st === 'Finalizado') return 'bg-emerald-100 text-emerald-800';
+                return 'bg-slate-100 text-slate-700';
+            };
+
+            document.getElementById('tabela-ops').innerHTML = filtradas.length ? filtradas.map(o => {
+                const p = db.produtos.find(x => x.id === o.prodId);
+                return `<tr>
+                    <td class="p-4 font-bold text-xs">#OP-${o.id}</td>
+                    <td class="p-4 text-xs">${o.data}</td>
+                    <td class="p-4">${p ? `<span class="font-semibold block">${p.nome}</span><span class="text-xs text-slate-500">${p.cor} <span class="badge bg-slate-100 text-slate-700 ml-1">${p.tam}</span></span>` : '<span class="text-slate-400">Removido</span>'}</td>
+                    <td class="p-4 font-bold">${o.qtd}</td>
+                    <td class="p-4 text-xs">${o.obs}</td>
+                    <td class="p-4"><span class="badge ${corBadgeStatus(o.status)}">${o.status}</span></td>
+                    <td class="p-4 text-right whitespace-nowrap">
+                        ${o.status !== "Finalizado"
+                            ? `<button onclick="avancarOP(${o.id})" class="badge bg-slate-800 hover:bg-slate-700 text-white transition">Avançar ➡</button>`
+                            : `<span class="badge bg-emerald-100 text-emerald-800">No Estoque</span>${p ? `<button onclick="enviarOPParaFila(${p.id}, ${o.qtd})" class="text-indigo-600 hover:text-indigo-800 ml-2" title="Enviar p/ Fila de Etiquetas e Distribuir"><i class="fa-solid fa-barcode"></i></button>` : ''}`}
+                        <button onclick="excluirOP(${o.id})" class="text-rose-400 ml-2" title="Excluir OP"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>`;
+            }).join('') : `<tr><td colspan="7" class="p-6 text-center text-sm text-slate-400">Nenhuma OP encontrada.</td></tr>`;
+        }
+
+        function enviarOPParaFila(prodId, qtd) {
+            const p = db.produtos.find(x => x.id === prodId);
+            if (!p) return;
+            const existente = filaEtiquetas.find(item => item.prodId === p.id);
+            if (existente) existente.qtd += qtd;
+            else filaEtiquetas.push({ prodId: p.id, qtd: qtd, tij: 0, sc: 0, shp: 0 });
+            if (window.perfilAtual === 'admin') modoFilaEtiquetas = 'distribuir';
+            renderFilaEtiquetas();
+            abrirModalFilaEtiquetas();
+        }
+
         async function avancarOP(id) { const o = db.ops.find(x=>x.id===id); if(o){ const f=["Corte","Costura","Acabamento","Finalizado"]; const i = f.indexOf(o.status); if(i < f.length-1){ o.status = f[i+1]; let pp=null; if(o.status==="Finalizado"){ const p = db.produtos.find(x=>x.id===o.prodId); if(p){ p.estConfeccao+=o.qtd; pp=p; } } renderAll(); await dbUpdate('ops', id, {status: o.status}); if(pp) await syncEstoque(pp); } } }
         async function excluirOP(id) { const o = db.ops.find(x=>x.id===id); if(o && confirm("Excluir OP?")){ let pp=null; if(o.status==="Finalizado"){ const p=db.produtos.find(x=>x.id===o.prodId); if(p){ p.estConfeccao=Math.max(0,p.estConfeccao-o.qtd); pp=p; } } db.ops=db.ops.filter(x=>x.id!==id); renderAll(); await dbDelete('ops', id); if(pp) await syncEstoque(pp); } }
 
         function addItemRomaneio() { const b = document.getElementById('rom-produto-busca').value; const nomeBuscado = b.split(' (Fábrica')[0].trim(); const p = db.produtos.find(x => `${x.nome} - ${x.cor} [${x.tam}]` === nomeBuscado); const q = parseInt(document.getElementById('rom-qtd').value)||1; const dst = document.getElementById('rom-destino').value; if(!p) return alert("Peça não encontrada na lista!"); const qtdJáNaSacola = carrinhoRomaneio.filter(i => i.prodId === p.id).reduce((sum, i) => sum + i.qtd, 0); if(p.estConfeccao < (qtdJáNaSacola + q)) return alert(`Saldo Fábrica insuficiente! Você tem ${p.estConfeccao} peças no total e já reservou ${qtdJáNaSacola} na sacola.`); const cur = carrinhoRomaneio.find(i => i.prodId === p.id && i.destinoItem === dst); if(cur) { cur.qtd += q; } else { carrinhoRomaneio.push({ prodId: p.id, sku: p.sku, nome: `${p.nome} (${p.cor} - ${p.tam})`, qtd: q, destinoItem: dst }); } document.getElementById('rom-qtd').value=1; document.getElementById('rom-produto-busca').value=''; renderCarrinhoRomaneio(); }
         function removerItemRomaneio(i) { carrinhoRomaneio.splice(i,1); renderCarrinhoRomaneio(); }
         function limparCarrinhoRomaneio() { carrinhoRomaneio=[]; renderCarrinhoRomaneio(); }
-        async function finalizarRomaneio() { if(!carrinhoRomaneio.length) return; let mods = []; let destinosEnvolvidos = new Set(); carrinhoRomaneio.forEach(i => { destinosEnvolvidos.add(i.destinoItem); const p = db.produtos.find(x => x.id === i.prodId); if(p){ p.estConfeccao -= i.qtd; if(i.destinoItem === "Loja Tijuca") p.estTijuca += i.qtd; else if(i.destinoItem === "Loja São Cristóvão") p.estSaoCristovao += i.qtd; else if(i.destinoItem === "Estoque Shopee") p.estShopee += i.qtd; if(!mods.includes(p)) mods.push(p); } }); const destinosFormatados = Array.from(destinosEnvolvidos).join(', '); const rom = { id: Date.now(), data: new Date().toLocaleString('pt-BR').slice(0,16), destino: destinosFormatados, itens: [...carrinhoRomaneio], totalPecas: carrinhoRomaneio.reduce((a,b)=>a+b.qtd,0) }; db.transferencias.unshift(rom); carrinhoRomaneio = []; verRomaneioImpressao(rom.id); renderAll(); await dbInsert('transferencias', rom); for(let mp of mods) await syncEstoque(mp); }
-        async function excluirRomaneio(id) { const rom = db.transferencias.find(t=>t.id===id); if(rom && confirm("Estornar Romaneio?")){ let mods=[]; rom.itens.forEach(i=>{ const p=db.produtos.find(x=>x.id===i.prodId); if(p){ p.estConfeccao+=i.qtd; if(i.destinoItem==="Loja Tijuca") p.estTijuca=Math.max(0,p.estTijuca-i.qtd); else if(i.destinoItem==="Loja São Cristóvão") p.estSaoCristovao=Math.max(0,p.estSaoCristovao-i.qtd); else if(i.destinoItem==="Estoque Shopee") p.estShopee=Math.max(0,p.estShopee-i.qtd); if(!mods.includes(p)) mods.push(p); } }); db.transferencias=db.transferencias.filter(t=>t.id!==id); renderAll(); await dbDelete('transferencias', id); for(let mp of mods) await syncEstoque(mp); } }
+        async function finalizarRomaneio() { if(!carrinhoRomaneio.length) return; let mods = []; let destinosEnvolvidos = new Set(); carrinhoRomaneio.forEach(i => { destinosEnvolvidos.add(i.destinoItem); const p = db.produtos.find(x => x.id === i.prodId); if(p){ p.estConfeccao -= i.qtd; if(i.destinoItem === "Loja Tijuca") p.estTijuca += i.qtd; else if(i.destinoItem === "Loja São Cristóvão") p.estSaoCristovao += i.qtd; else if(i.destinoItem === "Estoque Shopee") p.estShopee = (p.estShopee || 0) + i.qtd; if(!mods.includes(p)) mods.push(p); } }); const destinosFormatados = Array.from(destinosEnvolvidos).join(', '); const rom = { id: Date.now(), data: new Date().toLocaleString('pt-BR').slice(0,16), destino: destinosFormatados, itens: [...carrinhoRomaneio], totalPecas: carrinhoRomaneio.reduce((a,b)=>a+b.qtd,0) }; db.transferencias.unshift(rom); carrinhoRomaneio = []; verRomaneioImpressao(rom.id); renderAll(); await dbInsert('transferencias', rom); for(let mp of mods) await syncEstoque(mp); }
+        async function excluirRomaneio(id) { const rom = db.transferencias.find(t=>t.id===id); if(rom && confirm("Estornar Romaneio?")){ let mods=[]; rom.itens.forEach(i=>{ const p=db.produtos.find(x=>x.id===i.prodId); if(p){ p.estConfeccao+=i.qtd; if(i.destinoItem==="Loja Tijuca") p.estTijuca=Math.max(0,p.estTijuca-i.qtd); else if(i.destinoItem==="Loja São Cristóvão") p.estSaoCristovao=Math.max(0,p.estSaoCristovao-i.qtd); else if(i.destinoItem==="Estoque Shopee") p.estShopee=Math.max(0,(p.estShopee||0)-i.qtd); if(!mods.includes(p)) mods.push(p); } }); db.transferencias=db.transferencias.filter(t=>t.id!==id); renderAll(); await dbDelete('transferencias', id); for(let mp of mods) await syncEstoque(mp); } }
 
         function handleBarcodeScan(e) { if(e.key==='Enter'){ e.preventDefault(); const v = e.target.value.trim().toUpperCase(); e.target.value=''; if(!v) return; document.getElementById('pdv-produto-busca').value = v; addItemPDV(); } }
         
@@ -1278,6 +1576,7 @@
         function fecharModalImpressao() { document.getElementById('modal-impressao').classList.add('hidden'); document.getElementById('modal-impressao').classList.remove('flex'); }
         function copiarTextoModal() { navigator.clipboard.writeText(textoCompartilhamento); alert("Copiado!"); }
         
+        // === FILA DE ETIQUETAS + DISTRIBUIÇÃO PARA LOJAS ===
         function abrirModalQtdEtiquetas(id) {
             const p = db.produtos.find(x=>x.id===id);
             if(!p) return;
@@ -1297,7 +1596,7 @@
             const p = db.produtos.find(x => x.id === id);
             if(!p) return;
             const existente = filaEtiquetas.find(item => item.prodId === p.id);
-            if(existente) { existente.qtd += qtd; } else { filaEtiquetas.push({ prodId: p.id, qtd: qtd }); }
+            if(existente) { existente.qtd += qtd; } else { filaEtiquetas.push({ prodId: p.id, qtd: qtd, tij: 0, sc: 0, shp: 0 }); }
             fecharModalQtdEtiquetas();
             renderFilaEtiquetas();
         }
@@ -1310,12 +1609,34 @@
             document.getElementById('modal-fila-etiquetas').classList.add('hidden');
             document.getElementById('modal-fila-etiquetas').classList.remove('flex');
         }
+        function setModoFilaEtiquetas(modo) {
+            if (modo === 'distribuir' && window.perfilAtual !== 'admin') return;
+            modoFilaEtiquetas = modo;
+            renderFilaEtiquetas();
+        }
         function alterarQtdFilaEtiquetas(idx, novaQtd) {
             const q = Math.max(1, parseInt(novaQtd) || 1);
             if (filaEtiquetas[idx]) {
                 filaEtiquetas[idx].qtd = q;
-                renderFilaEtiquetas();
+                atualizarTotaisFilaEtiquetas();
             }
+        }
+        function alterarDistFilaEtiquetas(idx, campo, valor) {
+            const v = Math.max(0, parseInt(valor) || 0);
+            const item = filaEtiquetas[idx];
+            if (!item) return;
+            item[campo] = v;
+            const p = db.produtos.find(x => x.id === item.prodId);
+            const soma = (item.tij || 0) + (item.sc || 0) + (item.shp || 0);
+            const spanTot = document.getElementById(`fila-row-total-${idx}`);
+            const spanErr = document.getElementById(`fila-row-erro-${idx}`);
+            if (spanTot) spanTot.innerText = soma;
+            if (spanErr && p) {
+                const excedeu = soma > (p.estConfeccao || 0);
+                spanErr.innerText = excedeu ? `Máx: ${p.estConfeccao || 0}` : `Fáb: ${p.estConfeccao || 0}`;
+                spanErr.className = excedeu ? 'text-[10px] font-bold text-rose-600 block' : 'text-[10px] text-amber-700 font-semibold block';
+            }
+            atualizarTotaisFilaEtiquetas();
         }
         function removerItemFilaEtiquetas(idx) {
             filaEtiquetas.splice(idx, 1);
@@ -1326,31 +1647,87 @@
             document.getElementById('fila-pular-qtd').value = 0;
             renderFilaEtiquetas();
         }
-        function renderFilaEtiquetas() {
-            const totalEtq = filaEtiquetas.reduce((a, b) => a + b.qtd, 0);
+        function atualizarTotaisFilaEtiquetas() {
+            const totalEtq = modoFilaEtiquetas === 'distribuir'
+                ? filaEtiquetas.reduce((a, b) => a + (b.tij || 0) + (b.sc || 0) + (b.shp || 0), 0)
+                : filaEtiquetas.reduce((a, b) => a + (b.qtd || 0), 0);
             const pular = parseInt(document.getElementById('fila-pular-qtd')?.value) || 0;
-            document.getElementById('badge-fila-etiquetas').innerText = totalEtq;
+            const badgeBtn = document.getElementById('badge-fila-etiquetas');
+            if (badgeBtn) badgeBtn.innerText = filaEtiquetas.length ? (totalEtq || filaEtiquetas.reduce((a, b) => a + (b.qtd || 0), 0)) : 0;
+            document.querySelectorAll('.badge-fila-mirror').forEach(el => { el.innerText = badgeBtn ? badgeBtn.innerText : 0; });
+
             const totalComPular = totalEtq + pular;
             const badge = document.getElementById('fila-total-badge');
             if(badge) {
                 badge.innerText = `${totalComPular} / 65 na folha`;
                 badge.className = totalComPular > 65 ? 'badge bg-amber-100 text-amber-800' : 'badge bg-indigo-100 text-indigo-800';
             }
-            const tbody = document.getElementById('tabela-fila-etiquetas');
-            if(tbody) {
-                tbody.innerHTML = filaEtiquetas.length ? filaEtiquetas.map((item, idx) => {
-                    const p = db.produtos.find(x => x.id === item.prodId);
-                    if(!p) return '';
-                    return `<tr>
-                        <td class="p-2.5"><span class="font-semibold block text-xs">${p.nome}</span><span class="text-[11px] text-slate-500">${p.cor} - ${p.tam}</span></td>
-                        <td class="p-2.5 text-center"><input type="number" min="1" value="${item.qtd}" onchange="alterarQtdFilaEtiquetas(${idx}, this.value)" class="w-16 border border-slate-300 rounded-lg px-2 py-1 text-center font-bold text-xs outline-none focus:border-indigo-500"></td>
-                        <td class="p-2.5 text-right"><button onclick="removerItemFilaEtiquetas(${idx})" class="text-rose-500"><i class="fa-solid fa-trash"></i></button></td>
-                    </tr>`;
-                }).join('') : `<tr><td colspan="3" class="p-4 text-center text-xs text-slate-400">Fila vazia. Marque os produtos no catálogo ou clique no ícone de código de barras para adicionar.</td></tr>`;
+        }
+        function renderFilaEtiquetas() {
+            const isDist = modoFilaEtiquetas === 'distribuir';
+            const btnSo = document.getElementById('btn-modo-fila-so');
+            const btnDist = document.getElementById('btn-modo-fila-dist');
+            const aviso = document.getElementById('aviso-modo-distribuir');
+            const btnImp = document.getElementById('btn-acao-fila-imprimir');
+            const btnImpDist = document.getElementById('btn-acao-fila-distribuir');
+
+            if (btnSo && btnDist) {
+                btnSo.className = `py-2 px-3 rounded-lg text-xs font-bold transition ${!isDist ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+                btnDist.className = `admin-only py-2 px-3 rounded-lg text-xs font-bold transition ${isDist ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
             }
+            if (aviso) aviso.classList.toggle('hidden', !isDist);
+            if (btnImp) btnImp.classList.toggle('hidden', isDist);
+            if (btnImpDist) btnImpDist.classList.toggle('hidden', !isDist);
+
+            const thead = document.getElementById('thead-fila-etiquetas');
+            const tbody = document.getElementById('tabela-fila-etiquetas');
+
+            if (isDist) {
+                if (thead) thead.innerHTML = `<tr>
+                    <th class="p-2.5">Produto / Saldo Fáb.</th>
+                    <th class="p-2.5 text-center text-blue-700">Tijuca</th>
+                    <th class="p-2.5 text-center text-purple-700">S. Crist.</th>
+                    <th class="p-2.5 text-center text-orange-700">Shopee</th>
+                    <th class="p-2.5 text-center">Etq.</th>
+                    <th class="p-2.5 text-right"></th>
+                </tr>`;
+                if (tbody) {
+                    tbody.innerHTML = filaEtiquetas.length ? filaEtiquetas.map((item, idx) => {
+                        const p = db.produtos.find(x => x.id === item.prodId);
+                        if (!p) return '';
+                        const soma = (item.tij || 0) + (item.sc || 0) + (item.shp || 0);
+                        const excedeu = soma > (p.estConfeccao || 0);
+                        return `<tr>
+                            <td class="p-2.5">
+                                <span class="font-semibold block text-xs leading-tight">${p.nome}</span>
+                                <span class="text-[11px] text-slate-500">${p.cor} - ${p.tam}</span>
+                                <span id="fila-row-erro-${idx}" class="${excedeu ? 'text-[10px] font-bold text-rose-600 block' : 'text-[10px] text-amber-700 font-semibold block'}">${excedeu ? `Máx: ${p.estConfeccao || 0}` : `Fáb: ${p.estConfeccao || 0}`}</span>
+                            </td>
+                            <td class="p-2 text-center"><input type="number" min="0" value="${item.tij || 0}" oninput="alterarDistFilaEtiquetas(${idx}, 'tij', this.value)" class="w-14 border border-blue-200 bg-blue-50/40 rounded-lg px-1.5 py-1 text-center font-bold text-xs outline-none focus:border-blue-500"></td>
+                            <td class="p-2 text-center"><input type="number" min="0" value="${item.sc || 0}" oninput="alterarDistFilaEtiquetas(${idx}, 'sc', this.value)" class="w-14 border border-purple-200 bg-purple-50/40 rounded-lg px-1.5 py-1 text-center font-bold text-xs outline-none focus:border-purple-500"></td>
+                            <td class="p-2 text-center"><input type="number" min="0" value="${item.shp || 0}" oninput="alterarDistFilaEtiquetas(${idx}, 'shp', this.value)" class="w-14 border border-orange-200 bg-orange-50/40 rounded-lg px-1.5 py-1 text-center font-bold text-xs outline-none focus:border-orange-500"></td>
+                            <td class="p-2 text-center font-black text-xs text-slate-800"><span id="fila-row-total-${idx}">${soma}</span></td>
+                            <td class="p-2 text-right"><button onclick="removerItemFilaEtiquetas(${idx})" class="text-rose-500"><i class="fa-solid fa-trash"></i></button></td>
+                        </tr>`;
+                    }).join('') : `<tr><td colspan="6" class="p-4 text-center text-xs text-slate-400">Fila vazia. Marque os produtos no catálogo ou clique no código de barras de uma OP finalizada.</td></tr>`;
+                }
+            } else {
+                if (thead) thead.innerHTML = `<tr><th class="p-2.5">Produto / Cor / Tam</th><th class="p-2.5 text-center">Qtd</th><th class="p-2.5 text-right"></th></tr>`;
+                if (tbody) {
+                    tbody.innerHTML = filaEtiquetas.length ? filaEtiquetas.map((item, idx) => {
+                        const p = db.produtos.find(x => x.id === item.prodId);
+                        if (!p) return '';
+                        return `<tr>
+                            <td class="p-2.5"><span class="font-semibold block text-xs">${p.nome}</span><span class="text-[11px] text-slate-500">${p.cor} - ${p.tam}</span></td>
+                            <td class="p-2.5 text-center"><input type="number" min="1" value="${item.qtd}" oninput="alterarQtdFilaEtiquetas(${idx}, this.value)" class="w-16 border border-slate-300 rounded-lg px-2 py-1 text-center font-bold text-xs outline-none focus:border-indigo-500"></td>
+                            <td class="p-2.5 text-right"><button onclick="removerItemFilaEtiquetas(${idx})" class="text-rose-500"><i class="fa-solid fa-trash"></i></button></td>
+                        </tr>`;
+                    }).join('') : `<tr><td colspan="3" class="p-4 text-center text-xs text-slate-400">Fila vazia. Marque os produtos no catálogo ou clique no ícone de código de barras para adicionar.</td></tr>`;
+                }
+            }
+            atualizarTotaisFilaEtiquetas();
         }
 
-        // ATUALIZADO: Margem superior padrão aumentada em +5.5mm (de 3.7mm para 9.2mm) + ajuste fino salvo
         function gerarFolhaEtiquetas(listaItens, pular = 0) {
             const ajuste = getAjusteEtiquetas();
             let h = `<style>
@@ -1430,6 +1807,77 @@
             const pular = parseInt(document.getElementById('fila-pular-qtd').value) || 0;
             fecharModalFilaEtiquetas();
             gerarFolhaEtiquetas(filaEtiquetas, pular);
+        }
+
+        async function imprimirEDistribuirFilaEtiquetas() {
+            const itensValidos = filaEtiquetas.filter(item => ((item.tij || 0) + (item.sc || 0) + (item.shp || 0)) > 0);
+            if (!itensValidos.length) return alert("Informe ao menos uma quantidade para Tijuca, São Cristóvão ou Shopee antes de distribuir.");
+
+            for (const item of itensValidos) {
+                const p = db.produtos.find(x => x.id === item.prodId);
+                const soma = (item.tij || 0) + (item.sc || 0) + (item.shp || 0);
+                if (!p) continue;
+                if (soma > (p.estConfeccao || 0)) {
+                    return alert(`Saldo insuficiente na Fábrica para "${p.nome} (${p.cor} - ${p.tam})".\nDisponível: ${p.estConfeccao || 0} • Solicitado: ${soma}`);
+                }
+            }
+
+            const totalTij = itensValidos.reduce((a, i) => a + (i.tij || 0), 0);
+            const totalSC = itensValidos.reduce((a, i) => a + (i.sc || 0), 0);
+            const totalShp = itensValidos.reduce((a, i) => a + (i.shp || 0), 0);
+            const totalGeral = totalTij + totalSC + totalShp;
+
+            if (!confirm(`Confirmar distribuição da Fábrica e gerar ${totalGeral} etiqueta(s)?\n\n• Loja Tijuca: ${totalTij} pç(s)\n• Loja São Cristóvão: ${totalSC} pç(s)\n• Estoque Shopee: ${totalShp} pç(s)\n\nUm Romaneio será salvo automaticamente.`)) return;
+
+            const pular = parseInt(document.getElementById('fila-pular-qtd').value) || 0;
+            const itensRomaneio = [];
+            const destinosEnvolvidos = new Set();
+            const mods = [];
+            const listaImpressao = [];
+
+            itensValidos.forEach(item => {
+                const p = db.produtos.find(x => x.id === item.prodId);
+                if (!p) return;
+                const tij = item.tij || 0;
+                const sc = item.sc || 0;
+                const shp = item.shp || 0;
+                const soma = tij + sc + shp;
+
+                p.estConfeccao = (p.estConfeccao || 0) - soma;
+                if (tij > 0) {
+                    p.estTijuca = (p.estTijuca || 0) + tij;
+                    destinosEnvolvidos.add("Loja Tijuca");
+                    itensRomaneio.push({ prodId: p.id, sku: p.sku, nome: `${p.nome} (${p.cor} - ${p.tam})`, qtd: tij, destinoItem: "Loja Tijuca" });
+                }
+                if (sc > 0) {
+                    p.estSaoCristovao = (p.estSaoCristovao || 0) + sc;
+                    destinosEnvolvidos.add("Loja São Cristóvão");
+                    itensRomaneio.push({ prodId: p.id, sku: p.sku, nome: `${p.nome} (${p.cor} - ${p.tam})`, qtd: sc, destinoItem: "Loja São Cristóvão" });
+                }
+                if (shp > 0) {
+                    p.estShopee = (p.estShopee || 0) + shp;
+                    destinosEnvolvidos.add("Estoque Shopee");
+                    itensRomaneio.push({ prodId: p.id, sku: p.sku, nome: `${p.nome} (${p.cor} - ${p.tam})`, qtd: shp, destinoItem: "Estoque Shopee" });
+                }
+                if (!mods.includes(p)) mods.push(p);
+                listaImpressao.push({ prodId: p.id, qtd: soma });
+            });
+
+            const rom = {
+                id: Date.now(),
+                data: new Date().toLocaleString('pt-BR').slice(0, 16),
+                destino: Array.from(destinosEnvolvidos).join(', '),
+                itens: itensRomaneio,
+                totalPecas: totalGeral
+            };
+            db.transferencias.unshift(rom);
+            filaEtiquetas = [];
+            fecharModalFilaEtiquetas();
+            renderAll();
+            gerarFolhaEtiquetas(listaImpressao, pular);
+
+            await dbInsert('transferencias', rom);
+            for (const mp of mods) await syncEstoque(mp);
         }
 
         function verRomaneioImpressao(id) { const r = db.transferencias.find(t=>t.id===id); if(!r) return; document.getElementById('print-area').innerHTML = `<div class="text-left w-full"><div class="text-center border-b border-slate-200 pb-3"><h4 class="font-bold uppercase">Sintonia • Romaneio</h4><p class="text-xs">Destino(s): <strong>${r.destino}</strong></p><p class="text-xs">Emissão: ${r.data}</p></div><div class="py-2">${r.itens.map(i=>`<div class="flex justify-between py-1.5 border-b border-slate-100"><span><strong>${i.qtd}x</strong> ${i.nome} <br><small class="text-indigo-600 font-bold">${i.destinoItem}</small></span><span>[ &nbsp; ]</span></div>`).join('')}</div><div class="flex justify-between font-bold pt-2 border-t border-slate-200"><span>Total:</span><span>${r.totalPecas} pçs</span></div></div>`; textoCompartilhamento = `*ROMANEIO*\nEmissão: ${r.data}\n\n${r.itens.map(i=>`- ${i.qtd}x ${i.nome} ➡ *${i.destinoItem}*`).join('\n')}\n*Total: ${r.totalPecas}*`; document.getElementById('btn-copiar-whatsapp').classList.remove('hidden'); document.getElementById('modal-impressao').classList.remove('hidden'); document.getElementById('modal-impressao').classList.add('flex'); }
@@ -1552,15 +2000,12 @@
             
             const listHtmlRomaneio = db.produtos.map(p=>`<option value="${p.nome} - ${p.cor} [${p.tam}] (Fábrica: ${p.estConfeccao})"></option>`).join('');
             document.getElementById('rom-produtos-list').innerHTML = listHtmlRomaneio;
-            
-            const listHtmlOP = db.produtos.map(p=>`<option value="${p.nome} - ${p.cor} [${p.tam}]"></option>`).join('');
-            document.getElementById('op-produtos-list').innerHTML = listHtmlOP;
 
             document.getElementById('tabela-fichas').innerHTML = (db.fichas||[]).map(f=>`<tr class="hover:bg-slate-50"><td class="p-4 text-xs">${f.data}</td><td class="p-4 font-bold">${f.nome}</td><td class="p-4 text-xs">${f.tecido}</td><td class="p-4 font-bold text-slate-900">${formatBRL(f.custoTotal)}</td><td class="p-4 font-bold text-emerald-600">${formatBRL(f.precoVenda)}</td><td class="p-4 text-xs badge bg-slate-100">${(f.precoVenda>0?((f.precoVenda-f.custoTotal)/f.precoVenda*100):0).toFixed(1)}%</td><td class="p-4 text-right space-x-2"><button onclick="abrirModalEditarFicha(${f.id})" class="text-indigo-500 mr-2" title="Editar Ficha"><i class="fa-solid fa-pen"></i></button><button onclick="gerarProdutoDaFicha(${f.id})" class="badge bg-pink-100 text-pink-700">Gerar ➡</button><button onclick="excluirFicha(${f.id})" class="text-slate-400"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
             
             renderTabelaProdutos();
-            
-            document.getElementById('tabela-ops').innerHTML = db.ops.map(o=>{ const p = db.produtos.find(x=>x.id===o.prodId); return `<tr><td class="p-4 font-bold text-xs">#OP-${o.id}</td><td class="p-4 text-xs">${o.data}</td><td class="p-4">${p ? `<span class="font-semibold block">${p.nome}</span><span class="text-xs text-slate-500">${p.cor} <span class="badge bg-slate-100 text-slate-700 ml-1">${p.tam}</span></span>` : '<span class="text-slate-400">Removido</span>'}</td><td class="p-4 font-bold">${o.qtd}</td><td class="p-4 text-xs">${o.obs}</td><td class="p-4"><span class="badge bg-slate-100">${o.status}</span></td><td class="p-4 text-right">${o.status!=="Finalizado"?`<button onclick="avancarOP(${o.id})" class="badge bg-slate-800 text-white">Avançar ➡</button>`:`<span class="badge bg-emerald-100 text-emerald-800">No Estoque</span>`} <button onclick="excluirOP(${o.id})" class="text-rose-400 ml-2"><i class="fa-solid fa-trash"></i></button></td></tr>`; }).join('');
+            renderListaSelecaoOP();
+            renderTabelaOPs();
             
             document.getElementById('tabela-transferencias').innerHTML = db.transferencias.map(t=>`<tr><td class="p-4 font-bold text-xs">#ROM-${t.id}</td><td class="p-4 text-xs">${t.data}</td><td class="p-4 font-bold text-indigo-700">${t.destino}</td><td class="p-4 text-xs max-w-xs truncate">${t.itens.map(i=>`${i.qtd}x ${i.nome}`).join(', ')}</td><td class="p-4 text-center font-bold">${t.totalPecas}</td><td class="p-4 text-right"><button onclick="verRomaneioImpressao(${t.id})" class="badge bg-indigo-100 text-indigo-800 mr-2">Ver PDF</button><button onclick="excluirRomaneio(${t.id})" class="text-rose-400"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
             document.getElementById('tabela-vendas').innerHTML = db.vendas.map(v=>`<tr><td class="p-4 text-xs"><span class="font-bold">#${v.id}</span><br>${v.data}</td><td class="p-4 font-semibold text-xs">${v.canal}<br><span class="font-normal text-slate-400">${v.vendedora}</span></td><td class="p-4 text-xs max-w-xs truncate">${(v.itens||[]).map(i=>`${i.qtd}x ${i.nome}`).join(', ')}</td><td class="p-4"><span class="badge bg-slate-100">${v.pgto}</span></td><td class="p-4 text-slate-500 admin-only">${formatBRL(v.custoTotal)}</td><td class="p-4 font-bold text-emerald-600">${formatBRL(v.valor)}</td><td class="p-4 admin-only"><span class="font-bold text-blue-600">${formatBRL(v.valor-(v.custoTotal||0))}</span> <span class="text-xs text-slate-400">(${(v.valor>0?((v.valor-(v.custoTotal||0))/v.valor)*100:0).toFixed(0)}%)</span></td><td class="p-4 text-right whitespace-nowrap"><button onclick="verReciboVenda(${v.id})" class="text-slate-500 mr-2" title="Imprimir Recibo"><i class="fa-solid fa-receipt"></i></button><button onclick="excluirVenda(${v.id})" class="text-rose-400" title="Cancelar Venda"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
