@@ -280,7 +280,7 @@
                     <input type="text" id="prod-nome" placeholder="Modelo (ex: Top Beatriz)" required class="border border-slate-300 rounded-xl px-3 py-2 text-sm md:col-span-2 bg-slate-50">
                     <select id="prod-tecido" class="border border-slate-300 rounded-xl px-3 py-2 text-sm"><option value="Suplex">Tecido: Suplex</option><option value="Kapana">Tecido: Kapana</option><option value="Jacquard">Tecido: Jacquard</option><option value="Canelado">Tecido: Canelado</option><option value="Poliamida">Tecido: Poliamida</option></select>
                     <input type="text" id="prod-cor" placeholder="Cor (ex: Preto)" required class="border border-slate-300 rounded-xl px-3 py-2 text-sm">
-                    <select id="prod-tam" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-pink-700 bg-pink-50"><option value="GRADE_PMGG">★ Grade (P, M, G, GG)</option><option value="GRADE_PMG">★ Grade (P, M, G)</option><option value="P">Apenas P</option><option value="M">Apenas M</option><option value="G">Apenas G</option><option value="GG">Apenas GG</option><option value="Único">Único</option></select>
+                    <select id="prod-tam" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-pink-700 bg-pink-50"><option value="GRADE_PMGG">★ Grade (P, M, G, GG)</option><option value="GRADE_PMG">★ Grade (P, M, G)</option><option value="GRADE_MG">★ Grade (M, G)</option><option value="P">Apenas P</option><option value="M">Apenas M</option><option value="G">Apenas G</option><option value="GG">Apenas GG</option><option value="Único">Único</option></select>
                     <input type="number" step="0.01" id="prod-custo" placeholder="Custo (R$)" required class="border border-slate-300 rounded-xl px-3 py-2 text-sm">
                     <input type="number" step="0.01" id="prod-preco" placeholder="Preço (R$)" required class="border border-slate-300 rounded-xl px-3 py-2 text-sm">
                     <button type="submit" class="md:col-span-7 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl px-4 py-2.5 text-sm transition">+ Registrar Grade no Sistema</button>
@@ -1114,7 +1114,7 @@
         function gerarSKU(n, t, c, tm) { return `${n.replace(/[^a-zA-Z]/g,'').substring(0,3).toUpperCase()}-${t.substring(0,3).toUpperCase()}-${c.replace(/[^a-zA-Z]/g,'').substring(0,3).toUpperCase()}-${tm.toUpperCase()}`; }
         async function addProduto(e) {
             e.preventDefault(); const n = document.getElementById('prod-nome').value.trim(), t = document.getElementById('prod-tecido').value, c = document.getElementById('prod-cor').value.trim(), ts = document.getElementById('prod-tam').value, cu = parseFloat(document.getElementById('prod-custo').value)||0, pr = parseFloat(document.getElementById('prod-preco').value)||0;
-            let tams = [ts]; if(ts==="GRADE_PMGG") tams=["P","M","G","GG"]; else if(ts==="GRADE_PMG") tams=["P","M","G"];
+            let tams = [ts]; if(ts==="GRADE_PMGG") tams=["P","M","G","GG"]; else if(ts==="GRADE_PMG") tams=["P","M","G"];else if (ts === "GRADE_MG") tams = ["M", "G"];
             for(let i=0; i<tams.length; i++) {
                 const np = { id: Date.now()+i, sku: gerarSKU(n,t,c,tams[i]), nome: n, tecido: t, cor: c, tam: tams[i], custo: cu, preco: pr, estConfeccao: 0, estTijuca: 0, estSaoCristovao: 0, estShopee: 0 };
                 db.produtos.push(np); await dbInsert('produtos', np);
