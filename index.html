@@ -8,8 +8,9 @@
     <meta name="theme-color" content="#db2777">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <!-- Bibliotecas para Códigos de Barras e Leitura de Excel -->
+    <!-- Bibliotecas para Códigos de Barras, QR Code NFC-e e Leitura de Excel -->
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
@@ -469,7 +470,10 @@
 
         <!-- 6. VENDAS PDV -->
         <section id="tab-vendas" class="tab-content active space-y-6">
-            <div><h2 class="text-2xl font-bold text-slate-900">PDV de Vendas</h2></div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-2xl font-bold text-slate-900">PDV de Vendas</h2>
+                <span id="badge-modo-nfce-topo" class="badge bg-amber-100 text-amber-800 border border-amber-200"><i class="fa-solid fa-flask mr-1"></i> NFC-e: Modo Simulação</span>
+            </div>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
                     <h3 class="font-semibold text-slate-800">Adicionar à Venda</h3>
@@ -521,11 +525,11 @@
                         </div>
                     </div>
                     <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div><label class="text-xs font-semibold text-slate-500">Desconto (%)</label><input type="number" step="0.1" min="0" max="100" id="pdv-desconto" value="0" oninput="renderCarrinhoPDV()" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white font-bold text-rose-600 outline-none"></div>
                             <div>
                                 <label class="text-xs font-semibold text-slate-500">Pagamento</label>
-                                <select id="pdv-pgto" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white outline-none">
+                                <select id="pdv-pgto" onchange="atualizarIndicadorFiscalPDV()" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white outline-none">
                                     <option value=""></option>
                                     <option value="PIX">PIX</option>
                                     <option value="Cartão de Crédito">Cartão de Crédito</option>
@@ -543,17 +547,25 @@
                                     <option value="Vânia">Vânia</option>
                                 </select>
                             </div>
+                            <div>
+                                <label class="text-xs font-semibold text-slate-500">CPF na Nota <span class="text-[10px] font-normal text-slate-400">(opcional)</span></label>
+                                <input type="text" id="pdv-cpf" maxlength="14" oninput="mascaraCPF(this)" placeholder="000.000.000-00" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white outline-none focus:border-indigo-500">
+                            </div>
                         </div>
+
+                        <!-- INDICADOR FISCAL AUTOMÁTICO -->
+                        <div id="pdv-indicador-fiscal" class="hidden rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-2"></div>
+
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between pt-2 border-t border-slate-200 gap-3">
                             <div><span class="text-xs text-slate-500 block">A Cobrar do Cliente:</span><span id="pdv-total-final" class="text-2xl font-bold text-emerald-600">R$ 0,00</span><span id="pdv-lucro-previsto" class="text-xs text-blue-600 font-semibold ml-2 text-opacity-50 admin-only"></span></div>
-                            <button type="button" onclick="finalizarVendaPDV()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl px-6 py-3 text-sm transition shadow-sm"><i class="fa-solid fa-check mr-1"></i> Receber e Fechar</button>
+                            <button type="button" id="btn-fechar-venda" onclick="finalizarVendaPDV()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl px-6 py-3 text-sm transition shadow-sm"><i class="fa-solid fa-check mr-1"></i> Receber e Fechar</button>
                         </div>
                     </div>
                 </div>
             </div>
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
                 <table class="w-full text-left border-collapse text-sm">
-                    <thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-600"><th class="p-4">Recibo/Data</th><th class="p-4">Local/Atendente</th><th class="p-4">Resumo</th><th class="p-4">Pgto</th><th class="p-4 admin-only">Custo</th><th class="p-4 text-emerald-700 font-bold">Valor Pago</th><th class="p-4 admin-only">Lucro</th><th class="p-4 text-right">Opções</th></tr></thead>
+                    <thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-600"><th class="p-4">Recibo/Data</th><th class="p-4">Local/Atendente</th><th class="p-4">Resumo</th><th class="p-4">Pgto / Fiscal</th><th class="p-4 admin-only">Custo</th><th class="p-4 text-emerald-700 font-bold">Valor Pago</th><th class="p-4 admin-only">Lucro</th><th class="p-4 text-right">Opções</th></tr></thead>
                     <tbody id="tabela-vendas" class="divide-y divide-slate-200"></tbody>
                 </table>
             </div>
@@ -623,7 +635,7 @@
     </div>
 
     <div id="modal-editar-prod" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50 no-print">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h3 class="font-bold text-lg text-slate-900">Editar Catálogo & Estoque</h3>
             <input type="hidden" id="edit-prod-id">
             <div class="space-y-3 text-sm">
@@ -631,6 +643,15 @@
                 <div class="grid grid-cols-2 gap-3"><div><label class="text-xs font-semibold text-slate-500">Cor</label><input type="text" id="edit-prod-cor" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2"></div><div><label class="text-xs font-semibold text-slate-500">Tamanho</label><input type="text" id="edit-prod-tam" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2"></div></div>
                 <div class="grid grid-cols-2 gap-3"><div><label class="text-xs font-semibold text-slate-500">Custo (R$)</label><input type="number" step="0.01" id="edit-prod-custo" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2"></div><div><label class="text-xs font-semibold text-slate-500">Venda (R$)</label><input type="number" step="0.01" id="edit-prod-preco" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2"></div></div>
                 <div class="border-t border-slate-200 mt-2 pt-3"><label class="text-xs font-bold text-slate-700 block mb-2">Ajuste Direto de Quantidades</label><div class="grid grid-cols-4 gap-2"><div><label class="text-[10px] font-semibold text-amber-700 uppercase">Fábrica</label><input type="number" id="edit-prod-fab" min="0" class="w-full mt-1 border border-slate-300 rounded-xl px-2 py-2 text-center text-xs font-bold"></div><div><label class="text-[10px] font-semibold text-blue-700 uppercase">Tijuca</label><input type="number" id="edit-prod-tij" min="0" class="w-full mt-1 border border-slate-300 rounded-xl px-2 py-2 text-center text-xs font-bold"></div><div><label class="text-[10px] font-semibold text-purple-700 uppercase">S. Crist.</label><input type="number" id="edit-prod-sc" min="0" class="w-full mt-1 border border-slate-300 rounded-xl px-2 py-2 text-center text-xs font-bold"></div><div><label class="text-[10px] font-semibold text-orange-700 uppercase">Shopee</label><input type="number" id="edit-prod-shp" min="0" class="w-full mt-1 border border-slate-300 rounded-xl px-2 py-2 text-center text-xs font-bold"></div></div></div>
+                <!-- DADOS FISCAIS (NFC-e) -->
+                <div class="border-t border-slate-200 mt-2 pt-3 admin-only">
+                    <label class="text-xs font-bold text-indigo-700 block mb-2"><i class="fa-solid fa-file-invoice mr-1"></i> Dados Fiscais (NFC-e)</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <div class="col-span-2"><label class="text-[10px] font-semibold text-slate-500 uppercase">NCM</label><input type="text" id="edit-prod-ncm" maxlength="8" placeholder="61046300" class="w-full mt-1 border border-slate-300 rounded-xl px-2 py-2 text-center text-xs font-bold"></div>
+                        <div><label class="text-[10px] font-semibold text-slate-500 uppercase">CFOP</label><input type="text" id="edit-prod-cfop" maxlength="4" placeholder="5102" class="w-full mt-1 border border-slate-300 rounded-xl px-2 py-2 text-center text-xs font-bold"></div>
+                        <div><label class="text-[10px] font-semibold text-slate-500 uppercase">CSOSN</label><input type="text" id="edit-prod-csosn" maxlength="3" placeholder="102" class="w-full mt-1 border border-slate-300 rounded-xl px-2 py-2 text-center text-xs font-bold"></div>
+                    </div>
+                </div>
             </div>
             <div class="flex justify-end gap-2 pt-3 mt-2"><button onclick="fecharModalEditarProd()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium">Cancelar</button><button onclick="salvarEdicaoProd()" class="px-5 py-2 rounded-xl bg-pink-600 text-white font-bold text-sm">Salvar Alterações</button></div>
         </div>
@@ -730,6 +751,18 @@
         const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpjZ2Jsbm9sZHR2b3BueHNmemRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MTI2NDIsImV4cCI6MjEwOTk4ODY0Mn0.Ri5OiUcid0lrrrj7O7montIX8lbXgate5VHF1OltTks';
         const clienteSupabase = window.supabase.createClient(supabaseUrl, supabaseKey);
 
+        // === CONFIGURAÇÃO NFC-e (SEFAZ-RJ) ===
+        // Troque para false quando a Edge Function 'emitir-nfce' estiver ativa com Certificado A1 e CSC.
+        const MODO_NFCE_SIMULACAO = true;
+        const PAGAMENTOS_COM_NFCE = ['PIX', 'Cartão de Crédito', 'Cartão de Débito'];
+        const EMPRESA_FISCAL = {
+            razaoSocial: 'SINTONIA DO CORPO MODA FITNESS LTDA',
+            cnpj: '00.000.000/0001-00',
+            ie: 'ISENTO',
+            enderecoTijuca: 'Rua Santo Afonso, 320 - Loja B - Tijuca - RJ',
+            enderecoPadrao: 'Rio de Janeiro - RJ'
+        };
+
         window.perfilAtual = 'loja';
         const SENHA_ADMIN = 'sintonia2026';
         let db = { fichas: [], produtos: [], ops: [], transferencias: [], vendas: [], contas: [] };
@@ -737,7 +770,7 @@
         let filtroLocalEstoque = 'todos';
         let selecionadosCatalogo = new Set();
         let modoFilaEtiquetas = 'so_etiquetas';
-        let loteOP = {}; // { prodId: qtd }
+        let loteOP = {};
         let filtroSoMarcadasOP = false;
         let filtroStatusOP = 'todas';
         let html5QrCodeScanner = null;
@@ -745,8 +778,135 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             carregarAjusteEtiquetas();
+            atualizarBadgeModoNFCe();
             carregarBancoDeDados();
         });
+
+        function atualizarBadgeModoNFCe() {
+            const b = document.getElementById('badge-modo-nfce-topo');
+            if (!b) return;
+            if (MODO_NFCE_SIMULACAO) {
+                b.className = 'badge bg-amber-100 text-amber-800 border border-amber-200';
+                b.innerHTML = '<i class="fa-solid fa-flask mr-1"></i> NFC-e: Modo Simulação';
+            } else {
+                b.className = 'badge bg-emerald-100 text-emerald-800 border border-emerald-200';
+                b.innerHTML = '<i class="fa-solid fa-shield-halved mr-1"></i> NFC-e: SEFAZ-RJ Ativo';
+            }
+        }
+
+        function deveEmitirNFCe(pgto) {
+            return PAGAMENTOS_COM_NFCE.includes(pgto);
+        }
+
+        function mascaraCPF(inp) {
+            let v = (inp.value || '').replace(/\D/g, '').slice(0, 11);
+            if (v.length > 9) v = v.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, '$1.$2.$3-$4');
+            else if (v.length > 6) v = v.replace(/(\d{3})(\d{3})(\d{1,3})/, '$1.$2.$3');
+            else if (v.length > 3) v = v.replace(/(\d{3})(\d{1,3})/, '$1.$2');
+            inp.value = v;
+        }
+
+        function atualizarIndicadorFiscalPDV() {
+            const pg = document.getElementById('pdv-pgto')?.value || '';
+            const box = document.getElementById('pdv-indicador-fiscal');
+            const btn = document.getElementById('btn-fechar-venda');
+            if (!box || !btn) return;
+
+            if (!pg) {
+                box.classList.add('hidden');
+                btn.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Receber e Fechar';
+                return;
+            }
+
+            box.classList.remove('hidden');
+            if (deveEmitirNFCe(pg)) {
+                box.className = 'rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-2 bg-indigo-50 text-indigo-800 border border-indigo-200';
+                box.innerHTML = `<i class="fa-solid fa-file-invoice text-indigo-600"></i> <span>Pagamento em <strong>${pg}</strong>: gerará <strong>Cupom Fiscal (NFC-e)</strong>${MODO_NFCE_SIMULACAO ? ' (Simulação)' : ''}.</span>`;
+                btn.innerHTML = '<i class="fa-solid fa-file-invoice mr-1"></i> Receber e Emitir NFC-e';
+            } else {
+                box.className = 'rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-2 bg-slate-100 text-slate-700 border border-slate-200';
+                box.innerHTML = `<i class="fa-solid fa-receipt text-slate-500"></i> <span>Pagamento em <strong>${pg === 'Dinheiro' ? 'Espécie' : pg}</strong>: gerará <strong>Recibo Comum</strong> (sem NFC-e).</span>`;
+                btn.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Receber e Fechar';
+            }
+        }
+
+        function formatarChaveNFCe(chave) {
+            return (chave || '').replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim();
+        }
+
+        function gerarDadosNFCeSimulada(venda) {
+            const num = String(venda.id).slice(-6);
+            const cnpjLimpo = EMPRESA_FISCAL.cnpj.replace(/\D/g, '').padStart(14, '0');
+            const agora = new Date();
+            const aamm = `${String(agora.getFullYear()).slice(-2)}${padZero(agora.getMonth() + 1)}`;
+            const cnf = String(venda.id).slice(-8).padStart(8, '0');
+            const chave = `33${aamm}${cnpjLimpo}65001${num.padStart(9, '0')}1${cnf}9`.slice(0, 44);
+            const protocolo = `333${String(agora.getFullYear()).slice(-2)}${String(venda.id).slice(-10)}`;
+            const qrUrl = `https://consultadfe.fazenda.rj.gov.br/consultaNFCe/QRCode?p=${chave}|2|2|1|SIMULACAO`;
+            return {
+                nfce_status: 'autorizada',
+                nfce_numero: num,
+                nfce_serie: '1',
+                nfce_chave: chave,
+                nfce_protocolo: protocolo,
+                nfce_qrcode_url: qrUrl,
+                nfce_erro: null
+            };
+        }
+
+        async function processarEmissaoNFCe(venda) {
+            if (!venda || !venda.emitir_nfce) return;
+
+            if (MODO_NFCE_SIMULACAO) {
+                const sim = gerarDadosNFCeSimulada(venda);
+                Object.assign(venda, sim);
+                await dbUpdate('vendas', venda.id, sim);
+                return;
+            }
+
+            try {
+                const { data, error } = await clienteSupabase.functions.invoke('emitir-nfce', {
+                    body: { venda_id: venda.id }
+                });
+                if (error || !data || data.status !== 'autorizada') {
+                    const msgErro = (error && error.message) || (data && data.erro) || 'Falha ao comunicar com a SEFAZ-RJ';
+                    venda.nfce_status = 'erro';
+                    venda.nfce_erro = msgErro;
+                    await dbUpdate('vendas', venda.id, { nfce_status: 'erro', nfce_erro: msgErro });
+                    alert(`Venda salva, mas houve erro ao emitir a NFC-e:\n${msgErro}\n\nVocê pode reenviar pelo histórico de vendas.`);
+                } else {
+                    const ok = {
+                        nfce_status: 'autorizada',
+                        nfce_numero: data.numero,
+                        nfce_serie: data.serie || '1',
+                        nfce_chave: data.chave,
+                        nfce_protocolo: data.protocolo,
+                        nfce_qrcode_url: data.qrcode_url,
+                        nfce_erro: null
+                    };
+                    Object.assign(venda, ok);
+                    await dbUpdate('vendas', venda.id, ok);
+                }
+            } catch (e) {
+                const msgErro = e.message || 'Erro de rede na Edge Function';
+                venda.nfce_status = 'erro';
+                venda.nfce_erro = msgErro;
+                await dbUpdate('vendas', venda.id, { nfce_status: 'erro', nfce_erro: msgErro });
+                alert(`Venda salva, mas não foi possível emitir a NFC-e agora:\n${msgErro}`);
+            }
+        }
+
+        async function reenviarNFCe(id) {
+            const v = db.vendas.find(x => x.id === id);
+            if (!v) return;
+            if (!confirm(`Deseja tentar emitir/reenviar a NFC-e da venda #${String(v.id).slice(-6)}?`)) return;
+            v.emitir_nfce = true;
+            v.nfce_status = 'pendente';
+            renderAll();
+            await processarEmissaoNFCe(v);
+            renderAll();
+            if (v.nfce_status === 'autorizada') verReciboVenda(v.id);
+        }
 
         function carregarAjusteEtiquetas() {
             const topo = localStorage.getItem('etq_topo_mm_v2');
@@ -871,8 +1031,8 @@
             }
         }
 
-        async function dbInsert(t, obj) { try { await clienteSupabase.from(t).insert(Array.isArray(obj) ? obj : [obj]); } catch(e){console.error(e)} }
-        async function dbUpdate(t, id, obj) { try { await clienteSupabase.from(t).update(obj).eq('id', id); } catch(e){console.error(e)} }
+        async function dbInsert(t, obj) { try { const { error } = await clienteSupabase.from(t).insert(Array.isArray(obj) ? obj : [obj]); if (error) console.error('dbInsert error:', t, error); } catch(e){console.error(e)} }
+        async function dbUpdate(t, id, obj) { try { const { error } = await clienteSupabase.from(t).update(obj).eq('id', id); if (error) console.error('dbUpdate error:', t, error); } catch(e){console.error(e)} }
         async function dbDelete(t, id) { try { await clienteSupabase.from(t).delete().eq('id', id); } catch(e){console.error(e)} }
         async function syncEstoque(p) { try { await dbUpdate('produtos', p.id, { estConfeccao: p.estConfeccao, estTijuca: p.estTijuca, estSaoCristovao: p.estSaoCristovao, estShopee: p.estShopee }); } catch(e){console.error(e)} }
 
@@ -973,7 +1133,11 @@
                             estConfeccao: parseInt(row.Fabrica)||0, 
                             estTijuca: parseInt(row.Tijuca)||0, 
                             estSaoCristovao: parseInt(row.SaoCristovao)||0, 
-                            estShopee: parseInt(row.Shopee)||0 
+                            estShopee: parseInt(row.Shopee)||0,
+                            ncm: row.NCM || '61046300',
+                            cfop: row.CFOP || '5102',
+                            csosn: row.CSOSN || '102',
+                            origem: '0'
                         };
                         novosProdutos.push(np);
                     }
@@ -1114,16 +1278,16 @@
         function gerarSKU(n, t, c, tm) { return `${n.replace(/[^a-zA-Z]/g,'').substring(0,3).toUpperCase()}-${t.substring(0,3).toUpperCase()}-${c.replace(/[^a-zA-Z]/g,'').substring(0,3).toUpperCase()}-${tm.toUpperCase()}`; }
         async function addProduto(e) {
             e.preventDefault(); const n = document.getElementById('prod-nome').value.trim(), t = document.getElementById('prod-tecido').value, c = document.getElementById('prod-cor').value.trim(), ts = document.getElementById('prod-tam').value, cu = parseFloat(document.getElementById('prod-custo').value)||0, pr = parseFloat(document.getElementById('prod-preco').value)||0;
-            let tams = [ts]; if(ts==="GRADE_PMGG") tams=["P","M","G","GG"]; else if(ts==="GRADE_PMG") tams=["P","M","G"];else if (ts === "GRADE_MG") tams = ["M", "G"];
+            let tams = [ts]; if(ts==="GRADE_PMGG") tams=["P","M","G","GG"]; else if(ts==="GRADE_PMG") tams=["P","M","G"]; else if(ts==="GRADE_MG") tams=["M","G"];
             for(let i=0; i<tams.length; i++) {
-                const np = { id: Date.now()+i, sku: gerarSKU(n,t,c,tams[i]), nome: n, tecido: t, cor: c, tam: tams[i], custo: cu, preco: pr, estConfeccao: 0, estTijuca: 0, estSaoCristovao: 0, estShopee: 0 };
+                const np = { id: Date.now()+i, sku: gerarSKU(n,t,c,tams[i]), nome: n, tecido: t, cor: c, tam: tams[i], custo: cu, preco: pr, estConfeccao: 0, estTijuca: 0, estSaoCristovao: 0, estShopee: 0, ncm: '61046300', cfop: '5102', csosn: '102', origem: '0' };
                 db.produtos.push(np); await dbInsert('produtos', np);
             }
             e.target.reset(); renderAll();
         }
-        function abrirModalEditarProd(id) { const p = db.produtos.find(x=>x.id===id); if(p){ document.getElementById('edit-prod-id').value = p.id; document.getElementById('edit-prod-nome').value = p.nome; document.getElementById('edit-prod-cor').value = p.cor; document.getElementById('edit-prod-tam').value = p.tam; document.getElementById('edit-prod-custo').value = p.custo; document.getElementById('edit-prod-preco').value = p.preco; document.getElementById('edit-prod-fab').value = p.estConfeccao; document.getElementById('edit-prod-tij').value = p.estTijuca; document.getElementById('edit-prod-sc').value = p.estSaoCristovao; document.getElementById('edit-prod-shp').value = p.estShopee; document.getElementById('modal-editar-prod').classList.remove('hidden'); document.getElementById('modal-editar-prod').classList.add('flex'); } }
+        function abrirModalEditarProd(id) { const p = db.produtos.find(x=>x.id===id); if(p){ document.getElementById('edit-prod-id').value = p.id; document.getElementById('edit-prod-nome').value = p.nome; document.getElementById('edit-prod-cor').value = p.cor; document.getElementById('edit-prod-tam').value = p.tam; document.getElementById('edit-prod-custo').value = p.custo; document.getElementById('edit-prod-preco').value = p.preco; document.getElementById('edit-prod-fab').value = p.estConfeccao; document.getElementById('edit-prod-tij').value = p.estTijuca; document.getElementById('edit-prod-sc').value = p.estSaoCristovao; document.getElementById('edit-prod-shp').value = p.estShopee; document.getElementById('edit-prod-ncm').value = p.ncm || '61046300'; document.getElementById('edit-prod-cfop').value = p.cfop || '5102'; document.getElementById('edit-prod-csosn').value = p.csosn || '102'; document.getElementById('modal-editar-prod').classList.remove('hidden'); document.getElementById('modal-editar-prod').classList.add('flex'); } }
         function fecharModalEditarProd() { document.getElementById('modal-editar-prod').classList.add('hidden'); document.getElementById('modal-editar-prod').classList.remove('flex'); }
-        async function salvarEdicaoProd() { const id = parseInt(document.getElementById('edit-prod-id').value); const p = db.produtos.find(x=>x.id===id); if(p){ p.nome = document.getElementById('edit-prod-nome').value.trim(); p.cor = document.getElementById('edit-prod-cor').value.trim(); p.tam = document.getElementById('edit-prod-tam').value.trim(); p.custo = parseFloat(document.getElementById('edit-prod-custo').value)||0; p.preco = parseFloat(document.getElementById('edit-prod-preco').value)||0; p.sku = gerarSKU(p.nome, p.tecido, p.cor, p.tam); p.estConfeccao = parseInt(document.getElementById('edit-prod-fab').value)||0; p.estTijuca = parseInt(document.getElementById('edit-prod-tij').value)||0; p.estSaoCristovao = parseInt(document.getElementById('edit-prod-sc').value)||0; p.estShopee = parseInt(document.getElementById('edit-prod-shp').value)||0; fecharModalEditarProd(); renderAll(); await dbUpdate('produtos', id, { nome: p.nome, cor: p.cor, tam: p.tam, custo: p.custo, preco: p.preco, sku: p.sku, estConfeccao: p.estConfeccao, estTijuca: p.estTijuca, estSaoCristovao: p.estSaoCristovao, estShopee: p.estShopee }); } }
+        async function salvarEdicaoProd() { const id = parseInt(document.getElementById('edit-prod-id').value); const p = db.produtos.find(x=>x.id===id); if(p){ p.nome = document.getElementById('edit-prod-nome').value.trim(); p.cor = document.getElementById('edit-prod-cor').value.trim(); p.tam = document.getElementById('edit-prod-tam').value.trim(); p.custo = parseFloat(document.getElementById('edit-prod-custo').value)||0; p.preco = parseFloat(document.getElementById('edit-prod-preco').value)||0; p.sku = gerarSKU(p.nome, p.tecido, p.cor, p.tam); p.estConfeccao = parseInt(document.getElementById('edit-prod-fab').value)||0; p.estTijuca = parseInt(document.getElementById('edit-prod-tij').value)||0; p.estSaoCristovao = parseInt(document.getElementById('edit-prod-sc').value)||0; p.estShopee = parseInt(document.getElementById('edit-prod-shp').value)||0; p.ncm = (document.getElementById('edit-prod-ncm').value || '61046300').replace(/\D/g, ''); p.cfop = (document.getElementById('edit-prod-cfop').value || '5102').replace(/\D/g, ''); p.csosn = (document.getElementById('edit-prod-csosn').value || '102').replace(/\D/g, ''); fecharModalEditarProd(); renderAll(); await dbUpdate('produtos', id, { nome: p.nome, cor: p.cor, tam: p.tam, custo: p.custo, preco: p.preco, sku: p.sku, estConfeccao: p.estConfeccao, estTijuca: p.estTijuca, estSaoCristovao: p.estSaoCristovao, estShopee: p.estShopee, ncm: p.ncm, cfop: p.cfop, csosn: p.csosn }); } }
         async function excluirProduto(id) { if(confirm("Excluir produto?")){ selecionadosCatalogo.delete(id); delete loteOP[id]; db.produtos = db.produtos.filter(p=>p.id!==id); renderAll(); await dbDelete('produtos', id); } }
 
         function setFiltroLocalEstoque(local) {
@@ -1549,10 +1713,14 @@
             const vn = document.getElementById('pdv-vendedora').value;
             if(!vn) return alert("Por favor, selecione a Atendente na lista antes de fechar a venda!");
 
-            const c=document.getElementById('pdv-canal').value;
-            
-            const sub=carrinhoPDV.reduce((a,b)=>a+(b.preco*b.qtd),0);
-            const ct=carrinhoPDV.reduce((a,b)=>a+(b.custo*b.qtd),0);
+            const cpfRaw = (document.getElementById('pdv-cpf')?.value || '').replace(/\D/g, '');
+            if (cpfRaw && cpfRaw.length !== 11) {
+                return alert("CPF inválido! Digite os 11 números ou deixe o campo em branco.");
+            }
+
+            const c = document.getElementById('pdv-canal').value;
+            const sub = carrinhoPDV.reduce((a,b)=>a+(b.preco*b.qtd),0);
+            const ct = carrinhoPDV.reduce((a,b)=>a+(b.custo*b.qtd),0);
             
             const dPct = parseFloat(document.getElementById('pdv-desconto').value)||0;
             const d = sub * (dPct / 100);
@@ -1560,11 +1728,47 @@
             
             let mods=[]; 
             carrinhoPDV.forEach(i=>{ const p=db.produtos.find(x=>x.id===i.prodId); if(p){ if(c.includes("Tijuca")||c==="Shopee"||c==="Nuvemshop") p.estTijuca-=i.qtd; else if(c.includes("São Cristóvão")||c==="Shopee SC") p.estSaoCristovao-=i.qtd; else if(c==="Estoque Shopee") p.estShopee-=i.qtd; mods.push(p); } }); 
-            const nv = {id:Date.now(), data:new Date().toLocaleDateString('pt-BR'), canal:c, vendedora:vn, pgto:pg, desconto:d, valor:v, custoTotal:ct, itens:[...carrinhoPDV]}; 
+            
+            const emitirFiscal = deveEmitirNFCe(pg);
+            const nv = {
+                id: Date.now(),
+                data: new Date().toLocaleDateString('pt-BR'),
+                canal: c,
+                vendedora: vn,
+                pgto: pg,
+                desconto: d,
+                valor: v,
+                custoTotal: ct,
+                itens: [...carrinhoPDV],
+                cpf_cliente: cpfRaw || null,
+                emitir_nfce: emitirFiscal,
+                nfce_status: emitirFiscal ? 'pendente' : 'nao_aplicavel',
+                nfce_numero: null,
+                nfce_serie: null,
+                nfce_chave: null,
+                nfce_protocolo: null,
+                nfce_qrcode_url: null,
+                nfce_erro: null
+            };
+
             db.vendas.unshift(nv); 
-            carrinhoPDV=[]; document.getElementById('pdv-desconto').value=0; document.getElementById('pdv-pgto').value=""; document.getElementById('pdv-vendedora').value=""; verReciboVenda(nv.id); renderAll(); 
+            carrinhoPDV=[];
+            document.getElementById('pdv-desconto').value=0;
+            document.getElementById('pdv-pgto').value="";
+            document.getElementById('pdv-vendedora').value="";
+            document.getElementById('pdv-cpf').value="";
+            atualizarIndicadorFiscalPDV();
+            renderAll();
+
             await dbInsert('vendas', nv); 
-            for(let mp of mods) await syncEstoque(mp); 
+            for(let mp of mods) await syncEstoque(mp);
+
+            if (emitirFiscal) {
+                await processarEmissaoNFCe(nv);
+                renderAll();
+            }
+
+            verReciboVenda(nv.id);
         }
         
         async function excluirVenda(id) { const v = db.vendas.find(x=>x.id===id); if(v && confirm("Cancelar Venda?")){ let mods=[]; v.itens.forEach(i=>{ const p=db.produtos.find(x=>x.id===i.prodId); if(p){ if(v.canal.includes("Tijuca")||v.canal==="Shopee"||v.canal==="Nuvemshop") p.estTijuca+=i.qtd; else if(v.canal.includes("São Cristóvão")||v.canal==="Shopee SC") p.estSaoCristovao+=i.qtd; else if(v.canal==="Estoque Shopee") p.estShopee+=i.qtd; mods.push(p); } }); db.vendas=db.vendas.filter(x=>x.id!==id); renderAll(); await dbDelete('vendas', id); for(let mp of mods) await syncEstoque(mp); } }
@@ -1889,7 +2093,63 @@
             const subtotal = itens.reduce((a, i) => a + (i.preco * i.qtd), 0);
             const totalPecas = itens.reduce((a, i) => a + i.qtd, 0);
             const numRecibo = String(v.id).slice(-6);
-            const enderecoUnidade = v.canal && v.canal.includes('Tijuca') ? 'Rua Santo Afonso, 320 - Loja B • Tijuca' : 'Moda Fitness • Rio de Janeiro';
+            const enderecoUnidade = v.canal && v.canal.includes('Tijuca') ? EMPRESA_FISCAL.enderecoTijuca : EMPRESA_FISCAL.enderecoPadrao;
+            const isNFCe = v.emitir_nfce && v.nfce_status === 'autorizada';
+
+            let qrDataUrl = '';
+            if (isNFCe && v.nfce_qrcode_url && typeof QRious !== 'undefined') {
+                try {
+                    const qr = new QRious({
+                        value: v.nfce_qrcode_url,
+                        size: 160,
+                        level: 'M'
+                    });
+                    qrDataUrl = qr.toDataURL('image/png');
+                } catch (e) { console.error('Erro QRious:', e); }
+            }
+
+            const cpfFormatado = v.cpf_cliente
+                ? v.cpf_cliente.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+                : null;
+
+            const blocoCabecalho = isNFCe ? `
+                <div style="text-align:center;">
+                    <div style="font-size:13px; font-weight:900; letter-spacing:0.4px;">${EMPRESA_FISCAL.razaoSocial}</div>
+                    <div style="font-size:9.5px;">CNPJ: ${EMPRESA_FISCAL.cnpj} • IE: ${EMPRESA_FISCAL.ie}</div>
+                    <div style="font-size:9.5px;">${enderecoUnidade}</div>
+                    <div style="font-size:10px; font-weight:900; margin-top:4px;">DANFE NFC-e - Documento Auxiliar</div>
+                    <div style="font-size:9px;">da Nota Fiscal de Consumidor Eletrônica</div>
+                </div>
+            ` : `
+                <div style="text-align:center;">
+                    <div style="font-size:14px; font-weight:900; letter-spacing:0.5px;">SINTONIA DO CORPO</div>
+                    <div style="font-size:10px;">${enderecoUnidade}</div>
+                    <div style="font-size:10px; font-weight:700; margin-top:3px;">COMPROVANTE DE VENDA</div>
+                </div>
+            `;
+
+            const blocoRodapeFiscal = isNFCe ? `
+                <div class="cupom-sep"></div>
+                <div style="text-align:center; font-size:9.5px;">
+                    <div style="font-weight:700;">${cpfFormatado ? `CONSUMIDOR CPF: ${cpfFormatado}` : 'CONSUMIDOR NÃO IDENTIFICADO'}</div>
+                    <div style="margin-top:3px;">NFC-e nº ${v.nfce_numero || numRecibo} • Série ${v.nfce_serie || '1'} • ${v.data}</div>
+                    <div>Protocolo: ${v.nfce_protocolo || '-'}</div>
+                    <div style="margin-top:4px; font-weight:700;">CHAVE DE ACESSO</div>
+                    <div style="font-size:9px; word-break:break-word;">${formatarChaveNFCe(v.nfce_chave)}</div>
+                    ${qrDataUrl ? `<div style="margin:6px auto; display:flex; justify-content:center;"><img src="${qrDataUrl}" style="width:36mm; height:36mm;"></div>` : ''}
+                    <div style="font-size:8.5px;">Consulte pela Chave de Acesso em:<br>consultadfe.fazenda.rj.gov.br</div>
+                    ${MODO_NFCE_SIMULACAO ? `<div style="margin-top:4px; font-weight:900; font-size:9px;">EMITIDA EM MODO SIMULAÇÃO - SEM VALOR FISCAL</div>` : ''}
+                    <div style="margin-top:4px;">Obrigado pela preferência!</div>
+                    <div>Trocas em até 7 dias com etiqueta.</div>
+                </div>
+            ` : `
+                <div class="cupom-sep"></div>
+                <div style="text-align:center; font-size:9.5px; margin-top:6px;">
+                    <div style="font-weight:700;">DOCUMENTO SEM VALOR FISCAL</div>
+                    <div style="margin-top:3px;">Obrigado pela preferência!</div>
+                    <div>Trocas em até 7 dias com etiqueta.</div>
+                </div>
+            `;
 
             document.getElementById('print-area').innerHTML = `
                 <style>
@@ -1913,14 +2173,10 @@
                     .cupom-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
                 </style>
                 <div class="cupom-80mm">
-                    <div style="text-align:center;">
-                        <div style="font-size:14px; font-weight:900; letter-spacing:0.5px;">SINTONIA DO CORPO</div>
-                        <div style="font-size:10px;">${enderecoUnidade}</div>
-                        <div style="font-size:10px; font-weight:700; margin-top:3px;">COMPROVANTE DE VENDA</div>
-                    </div>
+                    ${blocoCabecalho}
                     <div class="cupom-sep"></div>
                     <div style="font-size:10px;">
-                        <div class="cupom-row"><span>RECIBO: #${numRecibo}</span><span>DATA: ${v.data}</span></div>
+                        <div class="cupom-row"><span>${isNFCe ? `NFC-e: #${v.nfce_numero || numRecibo}` : `RECIBO: #${numRecibo}`}</span><span>DATA: ${v.data}</span></div>
                         <div>UNIDADE: ${v.canal}</div>
                         <div>ATEND.: ${v.vendedora || 'Balcão'}</div>
                     </div>
@@ -1954,15 +2210,10 @@
                             <span style="font-weight:700;">${v.pgto}</span>
                         </div>
                     </div>
-                    <div class="cupom-sep"></div>
-                    <div style="text-align:center; font-size:9.5px; margin-top:6px;">
-                        <div style="font-weight:700;">DOCUMENTO SEM VALOR FISCAL</div>
-                        <div style="margin-top:3px;">Obrigado pela preferência!</div>
-                        <div>Trocas em até 7 dias com etiqueta.</div>
-                    </div>
+                    ${blocoRodapeFiscal}
                 </div>
             `;
-            textoCompartilhamento = `*RECIBO #${numRecibo} - SINTONIA DO CORPO*\nUnidade: ${v.canal}\nData: ${v.data} • Pgto: ${v.pgto}\n\n${itens.map(i => `- ${i.qtd}x ${i.nome}: ${formatBRL(i.preco * i.qtd)}`).join('\n')}${v.desconto > 0 ? `\nDesconto: - ${formatBRL(v.desconto)}` : ''}\n*Total Pago: ${formatBRL(v.valor)}*`;
+            textoCompartilhamento = `*${isNFCe ? `NFC-e #${v.nfce_numero || numRecibo}` : `RECIBO #${numRecibo}`} - SINTONIA DO CORPO*\nUnidade: ${v.canal}\nData: ${v.data} • Pgto: ${v.pgto}\n\n${itens.map(i => `- ${i.qtd}x ${i.nome}: ${formatBRL(i.preco * i.qtd)}`).join('\n')}${v.desconto > 0 ? `\nDesconto: - ${formatBRL(v.desconto)}` : ''}\n*Total Pago: ${formatBRL(v.valor)}*${isNFCe && v.nfce_chave ? `\nChave NFC-e: ${v.nfce_chave}` : ''}`;
             document.getElementById('btn-copiar-whatsapp').classList.remove('hidden');
             document.getElementById('modal-impressao').classList.remove('hidden');
             document.getElementById('modal-impressao').classList.add('flex');
@@ -1994,6 +2245,14 @@
             document.getElementById('tabela-carrinho-pdv').innerHTML = carrinhoPDV.length ? carrinhoPDV.map((i,x)=>`<tr><td class="p-3 font-medium">${i.nome}</td><td class="p-3 text-center font-bold">${i.qtd}</td><td class="p-3 text-slate-500">${formatBRL(i.preco)}</td><td class="p-3 font-semibold">${formatBRL(i.preco*i.qtd)}</td><td class="p-3 text-right"><button onclick="removerItemPDV(${x})" class="text-rose-500"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('') : `<tr><td colspan="5" class="p-4 text-center text-xs">Vazio.</td></tr>`; 
         }
 
+        function renderBadgeFiscalVenda(v) {
+            if (!v.emitir_nfce || v.nfce_status === 'nao_aplicavel') return '';
+            if (v.nfce_status === 'autorizada') return `<span class="badge bg-indigo-100 text-indigo-800 block mt-1 w-fit"><i class="fa-solid fa-file-invoice mr-1"></i>NFC-e OK</span>`;
+            if (v.nfce_status === 'pendente') return `<span class="badge bg-amber-100 text-amber-800 block mt-1 w-fit"><i class="fa-solid fa-clock mr-1"></i>NFC-e Pendente</span>`;
+            if (v.nfce_status === 'erro') return `<span class="badge bg-rose-100 text-rose-800 block mt-1 w-fit" title="${(v.nfce_erro || '').replace(/"/g, '')}"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Erro NFC-e</span>`;
+            return '';
+        }
+
         function renderAll() {
             const listHtmlPDV = db.produtos.map(p=>`<option value="${p.nome} - ${p.cor} - ${p.tam}"></option>`).join('');
             document.getElementById('pdv-produtos-list').innerHTML = listHtmlPDV; 
@@ -2008,7 +2267,23 @@
             renderTabelaOPs();
             
             document.getElementById('tabela-transferencias').innerHTML = db.transferencias.map(t=>`<tr><td class="p-4 font-bold text-xs">#ROM-${t.id}</td><td class="p-4 text-xs">${t.data}</td><td class="p-4 font-bold text-indigo-700">${t.destino}</td><td class="p-4 text-xs max-w-xs truncate">${t.itens.map(i=>`${i.qtd}x ${i.nome}`).join(', ')}</td><td class="p-4 text-center font-bold">${t.totalPecas}</td><td class="p-4 text-right"><button onclick="verRomaneioImpressao(${t.id})" class="badge bg-indigo-100 text-indigo-800 mr-2">Ver PDF</button><button onclick="excluirRomaneio(${t.id})" class="text-rose-400"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
-            document.getElementById('tabela-vendas').innerHTML = db.vendas.map(v=>`<tr><td class="p-4 text-xs"><span class="font-bold">#${v.id}</span><br>${v.data}</td><td class="p-4 font-semibold text-xs">${v.canal}<br><span class="font-normal text-slate-400">${v.vendedora}</span></td><td class="p-4 text-xs max-w-xs truncate">${(v.itens||[]).map(i=>`${i.qtd}x ${i.nome}`).join(', ')}</td><td class="p-4"><span class="badge bg-slate-100">${v.pgto}</span></td><td class="p-4 text-slate-500 admin-only">${formatBRL(v.custoTotal)}</td><td class="p-4 font-bold text-emerald-600">${formatBRL(v.valor)}</td><td class="p-4 admin-only"><span class="font-bold text-blue-600">${formatBRL(v.valor-(v.custoTotal||0))}</span> <span class="text-xs text-slate-400">(${(v.valor>0?((v.valor-(v.custoTotal||0))/v.valor)*100:0).toFixed(0)}%)</span></td><td class="p-4 text-right whitespace-nowrap"><button onclick="verReciboVenda(${v.id})" class="text-slate-500 mr-2" title="Imprimir Recibo"><i class="fa-solid fa-receipt"></i></button><button onclick="excluirVenda(${v.id})" class="text-rose-400" title="Cancelar Venda"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
+            document.getElementById('tabela-vendas').innerHTML = db.vendas.map(v=>{
+                const precisaReenvio = v.emitir_nfce && (v.nfce_status === 'pendente' || v.nfce_status === 'erro');
+                return `<tr>
+                    <td class="p-4 text-xs"><span class="font-bold">#${v.id}</span><br>${v.data}</td>
+                    <td class="p-4 font-semibold text-xs">${v.canal}<br><span class="font-normal text-slate-400">${v.vendedora}</span></td>
+                    <td class="p-4 text-xs max-w-xs truncate">${(v.itens||[]).map(i=>`${i.qtd}x ${i.nome}`).join(', ')}</td>
+                    <td class="p-4"><span class="badge bg-slate-100">${v.pgto}</span>${renderBadgeFiscalVenda(v)}</td>
+                    <td class="p-4 text-slate-500 admin-only">${formatBRL(v.custoTotal)}</td>
+                    <td class="p-4 font-bold text-emerald-600">${formatBRL(v.valor)}</td>
+                    <td class="p-4 admin-only"><span class="font-bold text-blue-600">${formatBRL(v.valor-(v.custoTotal||0))}</span> <span class="text-xs text-slate-400">(${(v.valor>0?((v.valor-(v.custoTotal||0))/v.valor)*100:0).toFixed(0)}%)</span></td>
+                    <td class="p-4 text-right whitespace-nowrap">
+                        ${precisaReenvio ? `<button onclick="reenviarNFCe(${v.id})" class="text-amber-600 hover:text-amber-800 mr-2" title="Reenviar NFC-e"><i class="fa-solid fa-paper-plane"></i></button>` : ''}
+                        <button onclick="verReciboVenda(${v.id})" class="text-slate-500 mr-2" title="Imprimir Recibo / DANFE"><i class="fa-solid fa-receipt"></i></button>
+                        <button onclick="excluirVenda(${v.id})" class="text-rose-400" title="Cancelar Venda"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>`;
+            }).join('');
             document.getElementById('tabela-contas').innerHTML = db.contas.map(c=>`<tr><td class="p-4 text-xs">${c.venc.split('-').reverse().join('/')}</td><td class="p-4 font-medium">${c.desc}</td><td class="p-4 text-xs">${c.cat}</td><td class="p-4 text-xs"><span class="badge bg-slate-100">${c.unidade}</span></td><td class="p-4 font-bold ${c.status==="Pago"?'text-slate-400 line-through':'text-rose-600'}">${formatBRL(c.valor)}</td><td class="p-4"><span class="badge ${c.status==="Pago"?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-800'}">${c.status}</span></td><td class="p-4 text-right"><button onclick="alternarStatusConta(${c.id})" class="badge bg-slate-800 text-white mr-2">${c.status==="Pago"?'Desfazer':'Pagar'}</button><button onclick="excluirConta(${c.id})" class="text-rose-400"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
 
             const sVnd = document.getElementById('filtro-vendedora-dash'); const curVnd = sVnd.value; const nv=new Set(); db.vendas.forEach(v=>{if(v.vendedora) nv.add(v.vendedora.trim());}); sVnd.innerHTML=`<option value="todas">Todos Atendentes</option>` + [...nv].sort().map(n=>`<option value="${n}">${n}</option>`).join(''); if(Array.from(sVnd.options).some(o=>o.value===curVnd)) sVnd.value = curVnd;
