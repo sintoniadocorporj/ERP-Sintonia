@@ -438,6 +438,7 @@
                 </div>
             </div>
         </section>
+
         <!-- 5. ROMANEIO -->
         <section id="tab-transferencia" class="tab-content space-y-6">
             <div><h2 class="text-2xl font-bold text-slate-900">Distribuição (Romaneios)</h2></div>
@@ -497,7 +498,7 @@
 
                     <div class="border-2 border-slate-100 bg-slate-50 p-4 rounded-xl space-y-2 mb-2">
                         <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5 uppercase tracking-wider"><i class="fa-solid fa-keyboard"></i> Leitor Ótico USB / Teclado</label>
-                        <input type="text" id="pdv-barcode-scanner" onkeypress="handleBarcodeScan(event)" class="w-full border border-slate-300 bg-white rounded-xl px-3 py-2.5 text-sm font-bold outline-none" placeholder="Passe o leitor ou digite o SKU..." autocomplete="off">
+                        <input type="text" id="pdv-barcode-scanner" onkeydown="handleBarcodeScan(event)" oninput="handleBarcodeAuto(this)" class="w-full border border-slate-300 bg-white rounded-xl px-3 py-2.5 text-sm font-bold outline-none focus:border-pink-500" placeholder="Passe o leitor ou digite o SKU..." autocomplete="off">
                     </div>
 
                     <div>
@@ -1310,7 +1311,66 @@
         async function finalizarRomaneio() { if(!carrinhoRomaneio.length) return; let mods = []; let destinosEnvolvidos = new Set(); carrinhoRomaneio.forEach(i => { destinosEnvolvidos.add(i.destinoItem); const p = db.produtos.find(x => x.id === i.prodId); if(p){ p.estConfeccao -= i.qtd; if(i.destinoItem === "Loja Tijuca") p.estTijuca += i.qtd; else if(i.destinoItem === "Loja São Cristóvão") p.estSaoCristovao += i.qtd; else if(i.destinoItem === "Estoque Shopee") p.estShopee = (p.estShopee || 0) + i.qtd; if(!mods.includes(p)) mods.push(p); } }); const destinosFormatados = Array.from(destinosEnvolvidos).join(', '); const rom = { id: Date.now(), data: new Date().toLocaleString('pt-BR').slice(0,16), destino: destinosFormatados, itens: [...carrinhoRomaneio], totalPecas: carrinhoRomaneio.reduce((a,b)=>a+b.qtd,0) }; db.transferencias.unshift(rom); carrinhoRomaneio = []; verRomaneioImpressao(rom.id); renderAll(); await dbInsert('transferencias', rom); for(let mp of mods) await syncEstoque(mp); }
         async function excluirRomaneio(id) { const rom = db.transferencias.find(t=>t.id===id); if(rom && confirm("Estornar Romaneio?")){ let mods=[]; rom.itens.forEach(i=>{ const p=db.produtos.find(x=>x.id===i.prodId); if(p){ p.estConfeccao+=i.qtd; if(i.destinoItem==="Loja Tijuca") p.estTijuca=Math.max(0,p.estTijuca-i.qtd); else if(i.destinoItem==="Loja São Cristóvão") p.estSaoCristovao=Math.max(0,p.estSaoCristovao-i.qtd); else if(i.destinoItem==="Estoque Shopee") p.estShopee=Math.max(0,(p.estShopee||0)-i.qtd); if(!mods.includes(p)) mods.push(p); } }); db.transferencias=db.transferencias.filter(t=>t.id!==id); renderAll(); await dbDelete('transferencias', id); for(let mp of mods) await syncEstoque(mp); } }
 
-        function handleBarcodeScan(e) { if(e.key==='Enter'){ e.preventDefault(); const v = e.target.value.trim().toUpperCase(); e.target.value=''; if(!v) return; document.getElementById('pdv-produto-busca').value = v; addItemPDV(); } }
+        // === LEITOR ÓTICO USB / TECLADO (COM DISPARO AUTOMÁTICO E CAPTURA GLOBAL) ===
+        let timerBipAuto = null;
+        let bufferBipGlobal = '';
+        let tempoUltimoCaractere = 0;
+
+        function processarCodigoBipado(valor) {
+            const v = (valor || '').trim().toUpperCase();
+            if (!v) return;
+            const inputScanner = document.getElementById('pdv-barcode-scanner');
+            if (inputScanner) inputScanner.value = '';
+            document.getElementById('pdv-produto-busca').value = v;
+            addItemPDV();
+            if (inputScanner) inputScanner.focus();
+        }
+
+        function handleBarcodeScan(e) {
+            if (e.key === 'Enter' || e.key === 'NumpadEnter' || e.key === 'Tab') {
+                e.preventDefault();
+                clearTimeout(timerBipAuto);
+                processarCodigoBipado(e.target.value);
+            }
+        }
+
+        function handleBarcodeAuto(input) {
+            clearTimeout(timerBipAuto);
+            const v = input.value.trim();
+            if (/^\d{8}$/.test(v)) {
+                timerBipAuto = setTimeout(() => {
+                    processarCodigoBipado(input.value);
+                }, 180);
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            const abaVendasAtiva = document.getElementById('tab-vendas')?.classList.contains('active');
+            if (!abaVendasAtiva) return;
+
+            const tag = document.activeElement?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+            const agora = Date.now();
+            if (agora - tempoUltimoCaractere > 120) bufferBipGlobal = '';
+            tempoUltimoCaractere = agora;
+
+            if (e.key === 'Enter' || e.key === 'NumpadEnter') {
+                if (bufferBipGlobal.length >= 6) {
+                    e.preventDefault();
+                    processarCodigoBipado(bufferBipGlobal);
+                }
+                bufferBipGlobal = '';
+            } else if (e.key.length === 1) {
+                bufferBipGlobal += e.key;
+                if (/^\d{8}$/.test(bufferBipGlobal)) {
+                    const codigo = bufferBipGlobal;
+                    bufferBipGlobal = '';
+                    setTimeout(() => processarCodigoBipado(codigo), 80);
+                }
+            }
+        });
+
         function addItemPDV() { const c = document.getElementById('pdv-canal').value, b = document.getElementById('pdv-produto-busca').value.trim(); const p = db.produtos.find(x => `${x.nome} - ${x.cor} - ${x.tam}` === b || x.sku === b || String(x.id) === b || String(x.id).slice(-8) === b); const q = parseInt(document.getElementById('pdv-qtd').value)||1; if(!p) return alert("Selecione um produto."); let s=0; if(c.includes("Tijuca")||c==="Shopee"||c==="Nuvemshop") s=p.estTijuca; else if(c.includes("São Cristóvão")||c==="Shopee SC") s=p.estSaoCristovao; else if(c==="Estoque Shopee") s=p.estShopee; const it = carrinhoPDV.find(i=>i.prodId===p.id); if(s < ((it?it.qtd:0)+q)) return alert(`Estoque insuficiente! Saldo: ${s}`); if(it) it.qtd+=q; else carrinhoPDV.push({prodId:p.id, sku:p.sku, nome:`${p.nome} (${p.cor}-${p.tam})`, qtd:q, preco:p.preco, custo:p.custo||0}); document.getElementById('pdv-qtd').value=1; document.getElementById('pdv-produto-busca').value=''; renderCarrinhoPDV(); }
         function removerItemPDV(i) { carrinhoPDV.splice(i,1); renderCarrinhoPDV(); }
 
@@ -1601,4 +1661,3 @@
     </script>
 </body>
 </html>
-    
