@@ -599,18 +599,92 @@
             <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
                 <form onsubmit="addConta(event)" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
                     <input type="text" id="conta-desc" placeholder="Qual a despesa?" required class="border border-slate-300 rounded-xl px-3 py-2 text-sm md:col-span-2">
-                    <select id="conta-cat" class="border border-slate-300 rounded-xl px-3 py-2 text-sm"><option value="Matéria-Prima / Tecidos">Tecidos</option><option value="Mão de Obra / Facção">Facção</option><option value="Aluguel / Condomínio">Aluguel</option><option value="Impostos / Taxas">Impostos</option><option value="Marketing / Embalagens">Marketing</option></select>
-                    <select id="conta-unidade" class="border border-slate-300 rounded-xl px-3 py-2 text-sm"><option value="Confecção">Confecção</option><option value="Loja Tijuca">Loja Tijuca</option><option value="Loja São Cristóvão">Loja São Cristóvão</option><option value="Geral / E-commerce">Geral / Online</option></select>
+                    <select id="conta-cat" class="border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                        <option value="Matéria-Prima / Tecidos">Tecidos</option>
+                        <option value="Mão de Obra / Facção">Facção</option>
+                        <option value="Aluguel / Condomínio">Aluguel</option>
+                        <option value="Impostos / Taxas">Impostos</option>
+                        <option value="Marketing / Embalagens">Marketing</option>
+                        <option value="Contas de Casa / Pessoal">Casa / Pessoal</option>
+                    </select>
+                    <select id="conta-unidade" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold">
+                        <option value="Confecção (São Cristóvão)">Confecção (São Cristóvão)</option>
+                        <option value="Loja Tijuca">Loja Tijuca</option>
+                        <option value="Casa">Casa</option>
+                    </select>
                     <input type="date" id="conta-venc" required class="border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-500">
                     <input type="number" step="0.01" id="conta-valor" placeholder="Valor (R$)" required class="border border-slate-300 rounded-xl px-3 py-2 text-sm">
                     <button type="submit" class="md:col-span-6 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl px-4 py-2.5 text-sm transition">Lançar Despesa</button>
                 </form>
             </div>
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
-                <table class="w-full text-left border-collapse text-sm">
-                    <thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-600"><th class="p-4">Vencimento</th><th class="p-4">Descrição</th><th class="p-4">Categoria</th><th class="p-4">Centro</th><th class="p-4 font-bold text-rose-700">Valor R$</th><th class="p-4">Situação</th><th class="p-4 text-right">Ações</th></tr></thead>
-                    <tbody id="tabela-contas" class="divide-y divide-slate-200"></tbody>
-                </table>
+
+            <!-- 3 BLOCOS LADO A LADO -->
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
+                <!-- BLOCO 1: CONFECÇÃO (SÃO CRISTÓVÃO) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden">
+                    <div class="px-4 py-3 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2">
+                        <h3 class="font-bold text-amber-900 text-sm"><i class="fa-solid fa-scissors mr-1.5"></i>Confecção (São Cristóvão)</h3>
+                        <span id="total-contas-confeccao" class="badge bg-amber-100 text-amber-900">Pendente: R$ 0,00</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                                    <th class="p-2.5">Venc.</th>
+                                    <th class="p-2.5">Descrição / Cat.</th>
+                                    <th class="p-2.5 text-right text-rose-700">Valor</th>
+                                    <th class="p-2.5 text-center">Situação</th>
+                                    <th class="p-2.5 text-right">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-contas-confeccao" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- BLOCO 2: LOJA TIJUCA -->
+                <div class="bg-white rounded-2xl shadow-sm border border-blue-200 overflow-hidden">
+                    <div class="px-4 py-3 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
+                        <h3 class="font-bold text-blue-900 text-sm"><i class="fa-solid fa-store mr-1.5"></i>Loja Tijuca</h3>
+                        <span id="total-contas-tijuca" class="badge bg-blue-100 text-blue-900">Pendente: R$ 0,00</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                                    <th class="p-2.5">Venc.</th>
+                                    <th class="p-2.5">Descrição / Cat.</th>
+                                    <th class="p-2.5 text-right text-rose-700">Valor</th>
+                                    <th class="p-2.5 text-center">Situação</th>
+                                    <th class="p-2.5 text-right">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-contas-tijuca" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- BLOCO 3: CASA -->
+                <div class="bg-white rounded-2xl shadow-sm border border-purple-200 overflow-hidden">
+                    <div class="px-4 py-3 bg-purple-50 border-b border-purple-200 flex items-center justify-between gap-2">
+                        <h3 class="font-bold text-purple-900 text-sm"><i class="fa-solid fa-house mr-1.5"></i>Casa</h3>
+                        <span id="total-contas-casa" class="badge bg-purple-100 text-purple-900">Pendente: R$ 0,00</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                                    <th class="p-2.5">Venc.</th>
+                                    <th class="p-2.5">Descrição / Cat.</th>
+                                    <th class="p-2.5 text-right text-rose-700">Valor</th>
+                                    <th class="p-2.5 text-center">Situação</th>
+                                    <th class="p-2.5 text-right">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-contas-casa" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -1669,14 +1743,61 @@
             if (elQtdSC) elQtdSC.innerText = `${vSC.length} ${vSC.length === 1 ? 'venda' : 'vendas'}`;
         }
 
+        function renderContasFinanceiro() {
+            const ordenadas = [...(db.contas || [])].sort((a, b) =>
+                new Date((a.venc || '9999-12-31') + 'T12:00:00') - new Date((b.venc || '9999-12-31') + 'T12:00:00')
+            );
+
+            const blocoTijuca = ordenadas.filter(c => c.unidade === 'Loja Tijuca');
+            const blocoCasa = ordenadas.filter(c => c.unidade === 'Casa');
+            const blocoConfeccao = ordenadas.filter(c => c.unidade !== 'Loja Tijuca' && c.unidade !== 'Casa');
+
+            const montarLinhas = (lista) => lista.length ? lista.map(c => `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-2.5 whitespace-nowrap font-medium text-slate-600">${c.venc ? c.venc.split('-').reverse().join('/') : '-'}</td>
+                    <td class="p-2.5">
+                        <span class="font-bold text-slate-800 block leading-tight">${c.desc}</span>
+                        <span class="text-[10px] text-slate-400">${c.cat || ''}</span>
+                    </td>
+                    <td class="p-2.5 text-right whitespace-nowrap font-bold ${c.status === 'Pago' ? 'text-slate-400 line-through' : 'text-rose-600'}">${formatBRL(c.valor)}</td>
+                    <td class="p-2.5 text-center">
+                        <span class="badge ${c.status === 'Pago' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${c.status}</span>
+                    </td>
+                    <td class="p-2.5 text-right whitespace-nowrap">
+                        <button onclick="alternarStatusConta(${c.id})" class="badge bg-slate-800 hover:bg-slate-700 text-white mr-1">${c.status === 'Pago' ? 'Desfazer' : 'Pagar'}</button>
+                        <button onclick="excluirConta(${c.id})" class="text-rose-400 hover:text-rose-600" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('') : `<tr><td colspan="5" class="p-4 text-center text-xs text-slate-400">Nenhuma conta lançada.</td></tr>`;
+
+            const somaPendente = (lista) => lista
+                .filter(c => c.status !== 'Pago')
+                .reduce((acc, c) => acc + (Number(c.valor) || 0), 0);
+
+            const elConf = document.getElementById('tabela-contas-confeccao');
+            const elTij = document.getElementById('tabela-contas-tijuca');
+            const elCasa = document.getElementById('tabela-contas-casa');
+
+            if (elConf) elConf.innerHTML = montarLinhas(blocoConfeccao);
+            if (elTij) elTij.innerHTML = montarLinhas(blocoTijuca);
+            if (elCasa) elCasa.innerHTML = montarLinhas(blocoCasa);
+
+            const totConf = document.getElementById('total-contas-confeccao');
+            const totTij = document.getElementById('total-contas-tijuca');
+            const totCasa = document.getElementById('total-contas-casa');
+
+            if (totConf) totConf.innerText = `Pendente: ${formatBRL(somaPendente(blocoConfeccao))}`;
+            if (totTij) totTij.innerText = `Pendente: ${formatBRL(somaPendente(blocoTijuca))}`;
+            if (totCasa) totCasa.innerText = `Pendente: ${formatBRL(somaPendente(blocoCasa))}`;
+        }
+
         function renderAll() {
             document.getElementById('pdv-produtos-list').innerHTML = db.produtos.map(p=>`<option value="${p.nome} - ${p.cor} - ${p.tam}"></option>`).join('');
             document.getElementById('rom-produtos-list').innerHTML = db.produtos.map(p=>`<option value="${p.nome} - ${p.cor} [${p.tam}] (Fábrica: ${p.estConfeccao})"></option>`).join('');
             document.getElementById('tabela-fichas').innerHTML = (db.fichas||[]).map(f=>`<tr class="hover:bg-slate-50"><td class="p-4 text-xs">${f.data}</td><td class="p-4 font-bold">${f.nome}</td><td class="p-4 text-xs">${f.tecido}</td><td class="p-4 font-bold text-slate-900">${formatBRL(f.custoTotal)}</td><td class="p-4 font-bold text-emerald-600">${formatBRL(f.precoVenda)}</td><td class="p-4 text-xs badge bg-slate-100">${(f.precoVenda>0?((f.precoVenda-f.custoTotal)/f.precoVenda*100):0).toFixed(1)}%</td><td class="p-4 text-right space-x-2"><button onclick="abrirModalEditarFicha(${f.id})" class="text-indigo-500 mr-2" title="Editar Ficha"><i class="fa-solid fa-pen"></i></button><button onclick="gerarProdutoDaFicha(${f.id})" class="badge bg-pink-100 text-pink-700">Gerar ➡</button><button onclick="excluirFicha(${f.id})" class="text-slate-400"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
-            renderTabelaProdutos(); renderListaSelecaoOP(); renderTabelaOPs(); renderResumoHojePDV();
+            renderTabelaProdutos(); renderListaSelecaoOP(); renderTabelaOPs(); renderResumoHojePDV(); renderContasFinanceiro();
             document.getElementById('tabela-transferencias').innerHTML = db.transferencias.map(t=>`<tr><td class="p-4 font-bold text-xs">#ROM-${t.id}</td><td class="p-4 text-xs">${t.data}</td><td class="p-4 font-bold text-indigo-700">${t.destino}</td><td class="p-4 text-xs max-w-xs truncate">${t.itens.map(i=>`${i.qtd}x ${i.nome}`).join(', ')}</td><td class="p-4 text-center font-bold">${t.totalPecas}</td><td class="p-4 text-right"><button onclick="verRomaneioImpressao(${t.id})" class="badge bg-indigo-100 text-indigo-800 mr-2">Ver PDF</button><button onclick="excluirRomaneio(${t.id})" class="text-rose-400"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
             document.getElementById('tabela-vendas').innerHTML = db.vendas.map(v=>`<tr><td class="p-4 text-xs"><span class="font-bold">#${v.id}</span><br>${v.data}</td><td class="p-4 font-semibold text-xs">${v.canal}<br><span class="font-normal text-slate-400">${v.vendedora}</span></td><td class="p-4 text-xs max-w-xs truncate">${(v.itens||[]).map(i=>`${i.qtd}x ${i.nome}`).join(', ')}</td><td class="p-4"><span class="badge bg-slate-100">${v.pgto}</span></td><td class="p-4 text-slate-500 admin-only">${formatBRL(v.custoTotal)}</td><td class="p-4 font-bold text-emerald-600">${formatBRL(v.valor)}</td><td class="p-4 admin-only"><span class="font-bold text-blue-600">${formatBRL(v.valor-(v.custoTotal||0))}</span> <span class="text-xs text-slate-400">(${(v.valor>0?((v.valor-(v.custoTotal||0))/v.valor)*100:0).toFixed(0)}%)</span></td><td class="p-4 text-right whitespace-nowrap">${v.emitir_nfce && v.nfce_status !== 'autorizada' ? `<button onclick="processarNFCe(${v.id})" class="text-amber-600 mr-2" title="Reenviar NFC-e"><i class="fa-solid fa-rotate-right"></i></button>` : ''}<button onclick="verReciboVenda(${v.id})" class="text-slate-500 mr-2" title="Imprimir Recibo"><i class="fa-solid fa-receipt"></i></button><button onclick="excluirVenda(${v.id})" class="text-rose-400" title="Cancelar Venda"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
-            document.getElementById('tabela-contas').innerHTML = db.contas.map(c=>`<tr><td class="p-4 text-xs">${c.venc.split('-').reverse().join('/')}</td><td class="p-4 font-medium">${c.desc}</td><td class="p-4 text-xs">${c.cat}</td><td class="p-4 text-xs"><span class="badge bg-slate-100">${c.unidade}</span></td><td class="p-4 font-bold ${c.status==="Pago"?'text-slate-400 line-through':'text-rose-600'}">${formatBRL(c.valor)}</td><td class="p-4"><span class="badge ${c.status==="Pago"?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-800'}">${c.status}</span></td><td class="p-4 text-right"><button onclick="alternarStatusConta(${c.id})" class="badge bg-slate-800 text-white mr-2">${c.status==="Pago"?'Desfazer':'Pagar'}</button><button onclick="excluirConta(${c.id})" class="text-rose-400"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
 
             const sVnd = document.getElementById('filtro-vendedora-dash'), curVnd = sVnd.value, nv = new Set();
             db.vendas.forEach(v=>{if(v.vendedora) nv.add(v.vendedora.trim());});
