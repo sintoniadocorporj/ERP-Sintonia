@@ -473,7 +473,32 @@
 
         <!-- 6. VENDAS PDV -->
         <section id="tab-vendas" class="tab-content active space-y-6">
-            <div><h2 class="text-2xl font-bold text-slate-900">PDV de Vendas</h2></div>
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div><h2 class="text-2xl font-bold text-slate-900">PDV de Vendas</h2></div>
+                <!-- RESUMO DE VENDAS DO DIA POR LOJA -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full lg:w-auto">
+                    <div class="bg-white px-4 py-3 rounded-2xl shadow-sm border border-blue-200 flex items-center justify-between gap-4 min-w-[210px]">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">Hoje • Loja Tijuca</span>
+                            <span id="pdv-hoje-tijuca-valor" class="text-lg font-extrabold text-slate-900">R$ 0,00</span>
+                            <span id="pdv-hoje-tijuca-qtd" class="text-[11px] text-slate-500 block">0 vendas</span>
+                        </div>
+                        <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-store"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white px-4 py-3 rounded-2xl shadow-sm border border-purple-200 flex items-center justify-between gap-4 min-w-[210px]">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-purple-700 block">Hoje • São Cristóvão</span>
+                            <span id="pdv-hoje-sc-valor" class="text-lg font-extrabold text-slate-900">R$ 0,00</span>
+                            <span id="pdv-hoje-sc-qtd" class="text-[11px] text-slate-500 block">0 vendas</span>
+                        </div>
+                        <div class="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-store"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
                     <h3 class="font-semibold text-slate-800">Adicionar à Venda</h3>
@@ -1624,11 +1649,31 @@
         function renderCarrinhoRomaneio() { document.getElementById('rom-resumo-pecas').innerText = `${carrinhoRomaneio.reduce((a,b)=>a+b.qtd,0)} peças`; document.getElementById('tabela-carrinho-romaneio').innerHTML = carrinhoRomaneio.length ? carrinhoRomaneio.map((i,x)=>`<tr><td class="p-3 text-xs font-bold text-indigo-700">${i.destinoItem}</td><td class="p-3 font-medium">${i.nome}</td><td class="p-3 text-center font-bold">${i.qtd}</td><td class="p-3 text-right"><button onclick="removerItemRomaneio(${x})" class="text-rose-500"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('') : `<tr><td colspan="4" class="p-4 text-center text-xs">Vazio.</td></tr>`; }
         function renderCarrinhoPDV() { const tS = carrinhoPDV.reduce((a,b)=>a+(b.preco*b.qtd),0), tC = carrinhoPDV.reduce((a,b)=>a+(b.custo*b.qtd),0), dPct = parseFloat(document.getElementById('pdv-desconto').value)||0, d = tS * (dPct / 100), fn = Math.max(0, tS - d); document.getElementById('pdv-resumo-itens').innerText = `${carrinhoPDV.reduce((a,b)=>a+b.qtd,0)} peças`; document.getElementById('pdv-total-final').innerText = formatBRL(fn); document.getElementById('pdv-lucro-previsto').innerText = `Lucro: ${formatBRL(fn-tC)}`; document.getElementById('tabela-carrinho-pdv').innerHTML = carrinhoPDV.length ? carrinhoPDV.map((i,x)=>`<tr><td class="p-3 font-medium">${i.nome}</td><td class="p-3 text-center font-bold">${i.qtd}</td><td class="p-3 text-slate-500">${formatBRL(i.preco)}</td><td class="p-3 font-semibold">${formatBRL(i.preco*i.qtd)}</td><td class="p-3 text-right"><button onclick="removerItemPDV(${x})" class="text-rose-500"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('') : `<tr><td colspan="5" class="p-4 text-center text-xs">Vazio.</td></tr>`; }
 
+        function renderResumoHojePDV() {
+            const hojeStr = new Date().toLocaleDateString('pt-BR');
+            const vendasHoje = db.vendas.filter(v => v.data === hojeStr);
+            const vTijuca = vendasHoje.filter(v => (v.canal || '').includes('Tijuca'));
+            const vSC = vendasHoje.filter(v => (v.canal || '').includes('São Cristóvão'));
+
+            const totTijuca = vTijuca.reduce((acc, v) => acc + (Number(v.valor) || 0), 0);
+            const totSC = vSC.reduce((acc, v) => acc + (Number(v.valor) || 0), 0);
+
+            const elValTij = document.getElementById('pdv-hoje-tijuca-valor');
+            const elQtdTij = document.getElementById('pdv-hoje-tijuca-qtd');
+            const elValSC = document.getElementById('pdv-hoje-sc-valor');
+            const elQtdSC = document.getElementById('pdv-hoje-sc-qtd');
+
+            if (elValTij) elValTij.innerText = formatBRL(totTijuca);
+            if (elQtdTij) elQtdTij.innerText = `${vTijuca.length} ${vTijuca.length === 1 ? 'venda' : 'vendas'}`;
+            if (elValSC) elValSC.innerText = formatBRL(totSC);
+            if (elQtdSC) elQtdSC.innerText = `${vSC.length} ${vSC.length === 1 ? 'venda' : 'vendas'}`;
+        }
+
         function renderAll() {
             document.getElementById('pdv-produtos-list').innerHTML = db.produtos.map(p=>`<option value="${p.nome} - ${p.cor} - ${p.tam}"></option>`).join('');
             document.getElementById('rom-produtos-list').innerHTML = db.produtos.map(p=>`<option value="${p.nome} - ${p.cor} [${p.tam}] (Fábrica: ${p.estConfeccao})"></option>`).join('');
             document.getElementById('tabela-fichas').innerHTML = (db.fichas||[]).map(f=>`<tr class="hover:bg-slate-50"><td class="p-4 text-xs">${f.data}</td><td class="p-4 font-bold">${f.nome}</td><td class="p-4 text-xs">${f.tecido}</td><td class="p-4 font-bold text-slate-900">${formatBRL(f.custoTotal)}</td><td class="p-4 font-bold text-emerald-600">${formatBRL(f.precoVenda)}</td><td class="p-4 text-xs badge bg-slate-100">${(f.precoVenda>0?((f.precoVenda-f.custoTotal)/f.precoVenda*100):0).toFixed(1)}%</td><td class="p-4 text-right space-x-2"><button onclick="abrirModalEditarFicha(${f.id})" class="text-indigo-500 mr-2" title="Editar Ficha"><i class="fa-solid fa-pen"></i></button><button onclick="gerarProdutoDaFicha(${f.id})" class="badge bg-pink-100 text-pink-700">Gerar ➡</button><button onclick="excluirFicha(${f.id})" class="text-slate-400"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
-            renderTabelaProdutos(); renderListaSelecaoOP(); renderTabelaOPs();
+            renderTabelaProdutos(); renderListaSelecaoOP(); renderTabelaOPs(); renderResumoHojePDV();
             document.getElementById('tabela-transferencias').innerHTML = db.transferencias.map(t=>`<tr><td class="p-4 font-bold text-xs">#ROM-${t.id}</td><td class="p-4 text-xs">${t.data}</td><td class="p-4 font-bold text-indigo-700">${t.destino}</td><td class="p-4 text-xs max-w-xs truncate">${t.itens.map(i=>`${i.qtd}x ${i.nome}`).join(', ')}</td><td class="p-4 text-center font-bold">${t.totalPecas}</td><td class="p-4 text-right"><button onclick="verRomaneioImpressao(${t.id})" class="badge bg-indigo-100 text-indigo-800 mr-2">Ver PDF</button><button onclick="excluirRomaneio(${t.id})" class="text-rose-400"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
             document.getElementById('tabela-vendas').innerHTML = db.vendas.map(v=>`<tr><td class="p-4 text-xs"><span class="font-bold">#${v.id}</span><br>${v.data}</td><td class="p-4 font-semibold text-xs">${v.canal}<br><span class="font-normal text-slate-400">${v.vendedora}</span></td><td class="p-4 text-xs max-w-xs truncate">${(v.itens||[]).map(i=>`${i.qtd}x ${i.nome}`).join(', ')}</td><td class="p-4"><span class="badge bg-slate-100">${v.pgto}</span></td><td class="p-4 text-slate-500 admin-only">${formatBRL(v.custoTotal)}</td><td class="p-4 font-bold text-emerald-600">${formatBRL(v.valor)}</td><td class="p-4 admin-only"><span class="font-bold text-blue-600">${formatBRL(v.valor-(v.custoTotal||0))}</span> <span class="text-xs text-slate-400">(${(v.valor>0?((v.valor-(v.custoTotal||0))/v.valor)*100:0).toFixed(0)}%)</span></td><td class="p-4 text-right whitespace-nowrap">${v.emitir_nfce && v.nfce_status !== 'autorizada' ? `<button onclick="processarNFCe(${v.id})" class="text-amber-600 mr-2" title="Reenviar NFC-e"><i class="fa-solid fa-rotate-right"></i></button>` : ''}<button onclick="verReciboVenda(${v.id})" class="text-slate-500 mr-2" title="Imprimir Recibo"><i class="fa-solid fa-receipt"></i></button><button onclick="excluirVenda(${v.id})" class="text-rose-400" title="Cancelar Venda"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
             document.getElementById('tabela-contas').innerHTML = db.contas.map(c=>`<tr><td class="p-4 text-xs">${c.venc.split('-').reverse().join('/')}</td><td class="p-4 font-medium">${c.desc}</td><td class="p-4 text-xs">${c.cat}</td><td class="p-4 text-xs"><span class="badge bg-slate-100">${c.unidade}</span></td><td class="p-4 font-bold ${c.status==="Pago"?'text-slate-400 line-through':'text-rose-600'}">${formatBRL(c.valor)}</td><td class="p-4"><span class="badge ${c.status==="Pago"?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-800'}">${c.status}</span></td><td class="p-4 text-right"><button onclick="alternarStatusConta(${c.id})" class="badge bg-slate-800 text-white mr-2">${c.status==="Pago"?'Desfazer':'Pagar'}</button><button onclick="excluirConta(${c.id})" class="text-rose-400"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
